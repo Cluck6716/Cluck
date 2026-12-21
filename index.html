@@ -22,9 +22,9 @@ li{padding:8px 0;border-bottom:1px solid var(--ac);word-break:break-all}
   <input id="key" type="password" placeholder="Mật khẩu">
 </details>
 <button id="btn">Bật camera</button>
-<div id="reader"></div>
 <p id="msg" role="status"></p>
 <ul id="list"></ul>
+<div id="reader"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -67,7 +67,7 @@ $('btn').onclick = async () => {
   if (!$('url').value) { $('setup').open = true; $('msg').textContent = 'Hãy dán link Apps Script trước.'; return; }
   $('btn').disabled = true;
   try {
-    scanner = new Html5Qrcode('reader');
+    scanner = new Html5Qrcode('reader', { experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
     await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 260, height: 180 } }, onScan);
     $('btn').hidden = true;
     $('msg').textContent = 'Đưa mã vào khung để quét.';
