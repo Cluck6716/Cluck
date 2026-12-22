@@ -12,7 +12,8 @@ input,button{font:inherit;width:100%;box-sizing:border-box;padding:12px;margin:4
 button{background:var(--ac);color:var(--bg);font-weight:600}
 #bar{padding:10px 12px;border-radius:8px;border:1px solid var(--ac);transition:background .3s}
 #bar.flash{background:var(--ok);transition:none}
-#reader{margin:12px 0}
+#msg{min-height:1.4em;margin:8px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+#reader{margin:8px 0}
 li{padding:8px 0;border-bottom:1px solid var(--ac);word-break:break-all}
 .er{color:var(--er)}
 #warn{position:fixed;left:12px;right:12px;top:25vh;z-index:9999;padding:24px;border-radius:12px;background:#b3261e;color:#fff;font-size:22px;font-weight:700;text-align:center;white-space:pre-line}
@@ -38,8 +39,8 @@ li{padding:8px 0;border-bottom:1px solid var(--ac);word-break:break-all}
 <button id="btn">Bật camera</button>
 <p id="bar"><span id="modename"></span> · Hôm nay: <b id="count">0</b> · Đang chờ gửi: <b id="pend">0</b></p>
 <p id="msg" role="status"></p>
-<ul id="list"></ul>
 <div id="reader"></div>
+<ul id="list"></ul>
 <div id="warn" role="alert" hidden></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script>
@@ -111,6 +112,17 @@ function warn(text, kind) {
   clearTimeout(timer);
   timer = setTimeout(() => $('warn').hidden = true, kind === 'yl' ? 4500 : 3500);
 }
+
+// ---- Dòng trạng thái cố định (một dòng, không đẩy camera) luôn hiện kết quả mới nhất ----
+new MutationObserver(muts => {
+  let li = null;
+  for (const m of muts) {
+    const t = m.target.nodeType === 3 ? m.target.parentNode : m.target;
+    if (t.tagName === 'LI') li = t;
+    else if (t.id === 'list' && m.addedNodes[0] && m.addedNodes[0].tagName === 'LI') li = m.addedNodes[0];
+  }
+  if (li) { $('msg').textContent = li.textContent; $('msg').className = li.className; }
+}).observe($('list'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 
 // ---- Hàng đợi gửi: gửi lần lượt, tự thử lại khi rớt mạng ----
 const queue = [];
@@ -209,19 +221,33 @@ function onScan(raw) {
 
 $('test').onclick = () => { beep(880, 120); setTimeout(() => beep(300, 250, 2), 400); navigator.vibrate?.(200); };
 
+let running = false;
+
+async function stopCamera() {
+  try { await scanner.stop(); scanner.clear(); } catch (e) {}
+  running = false;
+  last = '';
+  $('btn').textContent = 'Bật camera';
+  $('msg').className = '';
+  $('msg').textContent = 'Đã tắt camera. Các mã đang chờ vẫn được gửi tiếp.';
+}
+
 $('btn').onclick = async () => {
+  if (running) { $('btn').disabled = true; await stopCamera(); $('btn').disabled = false; return; }
   if (!$('url').value) { $('setup').open = true; $('msg').textContent = 'Hãy dán link Apps Script trước.'; return; }
   beep(1, 1); // mở khóa âm thanh trên điện thoại
   $('btn').disabled = true;
   try {
     scanner = new Html5Qrcode('reader', { experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
     await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 260, height: 180 } }, onScan);
-    $('btn').hidden = true;
+    running = true;
+    $('btn').textContent = 'Tắt camera';
+    $('msg').className = '';
     $('msg').textContent = 'Đưa mã vào khung để quét.';
   } catch (e) {
-    $('btn').disabled = false;
     $('msg').textContent = 'Không mở được camera. Hãy cho phép quyền camera và mở trang bằng https.';
   }
+  $('btn').disabled = false;
 };
 </script>
 </body>
