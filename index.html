@@ -199,7 +199,7 @@ function saved(job, data) {
     li.textContent = tag + code + ': đã lưu, nhưng CHƯA PHÂN LOẠI';
     warn('Chưa phân loại, hãy tự chép vào đúng tab\n' + code, 'yl');
   } else {
-    li.textContent = tag + code + ': đã lưu' + (data.route ? ' → ' + data.route : '');
+    li.textContent = tag + code + ': đã lưu' + (data.route ? ' → ' + data.route + (data.targetRow ? ' (dòng ' + data.targetRow + ')' : '') : '');
     beep(880, 90);
     navigator.vibrate?.(100);
   }
