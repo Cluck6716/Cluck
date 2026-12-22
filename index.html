@@ -159,7 +159,7 @@ async function send(job) {
     try {
       const res = await fetch($('url').value.trim(), {
         method: 'POST',
-        body: JSON.stringify({ key: $('key').value.trim(), mode: m, code })
+        body: JSON.stringify({ key: $('key').value.trim(), mode: m, code, retry: attempt > 0 && maybeWritten })
       });
       const data = await res.json();
       if (data.duplicate) {
