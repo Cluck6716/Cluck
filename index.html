@@ -16,7 +16,12 @@ button{background:var(--ac);color:var(--bg);font-weight:600}
 li{padding:8px 0;border-bottom:1px solid var(--ac);word-break:break-all}
 .er{color:var(--er)}
 #warn{position:fixed;left:12px;right:12px;top:25vh;z-index:9999;padding:24px;border-radius:12px;background:#b3261e;color:#fff;font-size:22px;font-weight:700;text-align:center;white-space:pre-line}
+#warn.yl{background:#f2b705;color:#1a1a1a}
 #warn[hidden]{display:none}
+#modes{display:flex;gap:8px;margin:8px 0}
+#modes button{margin:0;background:var(--bg);color:var(--fg)}
+#modes button.on{background:var(--ac);color:var(--bg)}
+.wn{color:#b07d00}
 </style>
 </head>
 <body>
@@ -26,8 +31,12 @@ li{padding:8px 0;border-bottom:1px solid var(--ac);word-break:break-all}
   <input id="key" type="password" placeholder="Mật khẩu">
   <button id="test" type="button">Thử âm thanh</button>
 </details>
+<div id="modes">
+  <button type="button" data-mode="hoan">Hàng hoàn</button>
+  <button type="button" data-mode="xuat">Đơn xuất trong ngày</button>
+</div>
 <button id="btn">Bật camera</button>
-<p id="bar">Đã quét hôm nay: <b id="count">0</b> · Đang chờ gửi: <b id="pend">0</b></p>
+<p id="bar"><span id="modename"></span> · Hôm nay: <b id="count">0</b> · Đang chờ gửi: <b id="pend">0</b></p>
 <p id="msg" role="status"></p>
 <ul id="list"></ul>
 <div id="reader"></div>
@@ -44,16 +53,34 @@ for (const id of ['url', 'key']) {
 }
 if (!$('url').value) $('setup').open = true;
 
-// ---- Đếm số đơn trong ngày (lưu trên máy này) ----
-const dayKey = () => 'count-' + new Date().toLocaleDateString('sv');
-let count = 0;
-try { count = +localStorage.getItem(dayKey()) || 0; } catch (e) {}
-$('count').textContent = count;
-function addCount() {
-  count++;
-  $('count').textContent = count;
-  try { localStorage.setItem(dayKey(), count); } catch (e) {}
+// ---- Chế độ quét và bộ đếm riêng cho từng chế độ (lưu trên máy này) ----
+let last = '';
+const MODE_NAMES = { hoan: 'Hàng hoàn', xuat: 'Đơn xuất' };
+let mode = 'hoan';
+try { mode = localStorage.getItem('mode') || 'hoan'; } catch (e) {}
+if (!MODE_NAMES[mode]) mode = 'hoan';
+const dayKey = m => 'count-' + m + '-' + new Date().toLocaleDateString('sv');
+const counts = {};
+function loadCount(m) {
+  if (counts[m] === undefined) { try { counts[m] = +localStorage.getItem(dayKey(m)) || 0; } catch (e) { counts[m] = 0; } }
+  return counts[m];
 }
+function showMode() {
+  document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  $('modename').textContent = MODE_NAMES[mode];
+  $('count').textContent = loadCount(mode);
+}
+function addCount(m) {
+  counts[m] = loadCount(m) + 1;
+  try { localStorage.setItem(dayKey(m), counts[m]); } catch (e) {}
+  if (m === mode) $('count').textContent = counts[m];
+}
+document.querySelectorAll('#modes button').forEach(b => b.onclick = () => {
+  mode = b.dataset.mode;
+  try { localStorage.setItem('mode', mode); } catch (e) {}
+  last = '';
+  showMode();
+});
 
 // ---- Âm thanh, rung, nháy ----
 let ac;
@@ -75,13 +102,14 @@ function flash() {
   setTimeout(() => $('bar').classList.remove('flash'), 250);
 }
 let timer;
-function warn(text) {
+function warn(text, kind) {
+  $('warn').className = kind || '';
   $('warn').textContent = text;
   $('warn').hidden = false;
   navigator.vibrate?.([300, 100, 300]);
-  beep(300, 250, 2);
+  if (kind === 'yl') beep(520, 200, 2); else beep(300, 250, 2);
   clearTimeout(timer);
-  timer = setTimeout(() => $('warn').hidden = true, 3500);
+  timer = setTimeout(() => $('warn').hidden = true, kind === 'yl' ? 4500 : 3500);
 }
 
 // ---- Hàng đợi gửi: gửi lần lượt, tự thử lại khi rớt mạng ----
@@ -91,10 +119,10 @@ const updatePending = () => $('pend').textContent = queue.length;
 
 function enqueue(code) {
   const li = document.createElement('li');
-  li.textContent = code + ': đang chờ gửi…';
+  li.textContent = '[' + MODE_NAMES[mode] + '] ' + code + ': đang chờ gửi…';
   $('list').prepend(li);
   while ($('list').children.length > 40) $('list').lastChild.remove();
-  queue.push({ code, li });
+  queue.push({ code, li, mode });
   updatePending();
   pump();
 }
@@ -111,25 +139,26 @@ async function pump() {
 }
 
 async function send(job) {
-  const { code, li } = job;
+  const { code, li, mode: m } = job;
+  const tag = '[' + MODE_NAMES[m] + '] ';
   let err = '', maybeWritten = false;
   for (let attempt = 0; attempt < 4; attempt++) {
-    li.textContent = code + (attempt ? ': đang thử lại (lần ' + attempt + ')…' : ': đang gửi…');
+    li.textContent = tag + code + (attempt ? ': đang thử lại (lần ' + attempt + ')…' : ': đang gửi…');
     try {
       const res = await fetch($('url').value.trim(), {
         method: 'POST',
-        body: JSON.stringify({ key: $('key').value.trim(), code })
+        body: JSON.stringify({ key: $('key').value.trim(), mode: m, code })
       });
       const data = await res.json();
       if (data.duplicate) {
         // Nếu lần gửi trước bị rớt mạng nhưng thực ra đã ghi được, đừng báo trùng nhầm
-        if (maybeWritten) return saved(li, code);
+        if (maybeWritten) return saved(job, { ok: true });
         li.className = 'er';
-        li.textContent = code + ': bị trùng với dòng ' + data.row;
+        li.textContent = tag + code + ': bị trùng với dòng ' + data.row;
         warn('Đơn bị trùng, vui lòng kiểm tra lại\n' + code);
         return;
       }
-      if (data.ok) return saved(li, code);
+      if (data.ok) return saved(job, data);
       err = data.error || 'lỗi không rõ';
       maybeWritten = false;
       if (/mật khẩu|Không thấy tab/.test(err)) break; // thử lại cũng vô ích
@@ -140,22 +169,35 @@ async function send(job) {
     await sleep(1500 * (attempt + 1));
   }
   li.className = 'er';
-  li.textContent = code + ': chưa lưu được (' + err + '). Hãy quét lại mã này.';
+  li.textContent = tag + code + ': chưa lưu được (' + err + '). Hãy quét lại mã này.';
   warn('Chưa lưu được mã\n' + code);
   last = ''; // cho phép quét lại ngay
 }
 
-function saved(li, code) {
+function saved(job, data) {
+  const { code, li, mode: m } = job;
+  const tag = '[' + MODE_NAMES[m] + '] ';
   li.className = '';
-  li.textContent = code + ': đã lưu';
-  addCount();
+  if (data.routeError) {
+    li.className = 'wn';
+    li.textContent = tag + code + ': đã lưu nhưng chưa chép được sang tab ' + data.route + ' (' + data.routeError + ')';
+    warn('Chưa chép được sang tab ' + data.route + '\n' + code, 'yl');
+  } else if (m === 'hoan' && data.route === null) {
+    li.className = 'wn';
+    li.textContent = tag + code + ': đã lưu vào SCAN1, CHƯA PHÂN LOẠI';
+    warn('Chưa phân loại, hãy tự chép vào đúng tab\n' + code, 'yl');
+  } else {
+    li.textContent = tag + code + ': đã lưu' + (data.route ? ' → ' + data.route : '');
+    beep(880, 90);
+    navigator.vibrate?.(100);
+  }
+  addCount(m);
   flash();
-  navigator.vibrate?.(100);
-  beep(880, 90);
 }
 
 // ---- Quét ----
-let scanner, last = '', seen = 0;
+showMode();
+let scanner, seen = 0;
 function onScan(raw) {
   const code = raw.trim();
   if (!code) return;
