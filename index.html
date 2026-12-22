@@ -194,9 +194,9 @@ function saved(job, data) {
     li.className = 'wn';
     li.textContent = tag + code + ': đã lưu nhưng chưa chép được sang tab ' + data.route + ' (' + data.routeError + ')';
     warn('Chưa chép được sang tab ' + data.route + '\n' + code, 'yl');
-  } else if (m === 'hoan' && data.route === null) {
+  } else if (data.route === null) {
     li.className = 'wn';
-    li.textContent = tag + code + ': đã lưu vào SCAN1, CHƯA PHÂN LOẠI';
+    li.textContent = tag + code + ': đã lưu, nhưng CHƯA PHÂN LOẠI';
     warn('Chưa phân loại, hãy tự chép vào đúng tab\n' + code, 'yl');
   } else {
     li.textContent = tag + code + ': đã lưu' + (data.route ? ' → ' + data.route : '');
