@@ -210,9 +210,26 @@ function saved(job, data) {
 // ---- Quét ----
 showMode();
 let scanner, seen = 0;
+// Chỉ nhận mã gồm chữ, số, #, -, _, . (mã bị đọc sai thường lẫn ký tự lạ như \ * @)
+const VALID_CODE = /^[A-Za-z0-9#._-]+$/;
+const hits = {};
+// Một mã chỉ được nhận khi camera đọc ra CÙNG mã đó ít nhất 2 lần trong 1,5 giây (tránh đọc nhầm một lần)
+function confirmed(code) {
+  const now = Date.now();
+  for (const k in hits) if (now - hits[k].t > 1500) delete hits[k];
+  hits[code] = { n: (hits[code] ? hits[code].n : 0) + 1, t: now };
+  return hits[code].n >= 2;
+}
+
 function onScan(raw) {
   const code = raw.trim();
   if (!code) return;
+  if (!VALID_CODE.test(code)) {
+    $('msg').className = '';
+    $('msg').textContent = 'Đọc chưa đúng, hãy giữ máy ổn định rồi quét lại…';
+    return;
+  }
+  if (!confirmed(code)) return;
   const now = Date.now();
   const same = code === last && now - seen < 2000; // mã vẫn nằm trước camera
   last = code; seen = now;
