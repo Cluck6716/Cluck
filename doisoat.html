@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VẬN CHUYỂN TMĐT — Canvas Đối Soát</title>
+  <title>VẬN CHUYỂN TMĐT</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -49,7 +49,7 @@
         </span>
         <div>
           <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">VẬN CHUYỂN TMĐT</h1>
-          <p class="text-xs sm:text-sm text-slate-400">Canvas đối soát nhanh dữ liệu Shopee &amp; TikTok (Sheet: <span class="text-slate-300 font-medium">VẬN CHUYỂN TMĐT</span>)</p>
+          <p class="text-xs sm:text-sm text-slate-400">Dữ Liệu Đơn Trong Ngày Shopee &amp; TikTok</p>
         </div>
       </div>
 
@@ -105,6 +105,35 @@
       </div>
     </section>
 
+    <!-- Tổng hợp theo tháng (mở khi cần) -->
+    <details id="monthSection" class="group bg-slate-800/80 border border-slate-700/80 rounded-2xl overflow-hidden">
+      <summary class="cursor-pointer select-none px-5 py-4 flex items-center justify-between gap-3 text-sm font-semibold text-white">
+        <span>Tổng hợp theo tháng <span class="text-xs font-normal text-slate-400">(đơn đi / đơn về từng sàn)</span></span>
+        <span class="text-xs font-normal text-slate-400 group-open:hidden">Bấm để mở</span>
+      </summary>
+      <div class="px-5 pb-5 pt-4 space-y-3 border-t border-slate-700/80">
+        <div class="flex items-center gap-2.5">
+          <label for="monthSelect" class="text-xs text-slate-400">Tháng</label>
+          <select id="monthSelect" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white outline-none focus:border-blue-500"></select>
+          <span id="monthStatus" class="text-xs text-slate-500"></span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm min-w-[420px]">
+            <thead>
+              <tr class="text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-700/80">
+                <th class="py-2.5 pr-4 font-semibold">Sàn</th>
+                <th class="py-2.5 px-4 font-semibold text-right">Đơn đi</th>
+                <th class="py-2.5 px-4 font-semibold text-right">Đơn về</th>
+                <th class="py-2.5 pl-4 font-semibold text-right">Tỷ lệ hoàn *</th>
+              </tr>
+            </thead>
+            <tbody id="monthBody" class="divide-y divide-slate-700/60 tabular-nums"></tbody>
+          </table>
+        </div>
+        <p class="text-xs text-slate-500 leading-relaxed">* Tỷ lệ hoàn = Đơn về ÷ Đơn đi trong cùng tháng, chỉ mang tính ước lượng vì đơn hoàn thường là đơn đã đi từ tháng trước. Số liệu tính từ ngày bắt đầu ghi nhật ký. Web chỉ có chiều về.</p>
+      </div>
+    </details>
+
     <!-- KPI -->
     <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <div class="bg-slate-800/90 border border-slate-700/80 rounded-2xl p-5 shadow-sm">
@@ -155,7 +184,6 @@
             <div id="kpiProgressBar" class="h-full bg-gradient-to-r from-blue-500 to-emerald-400 rounded-full transition-all duration-300" style="width: 0%"></div>
           </div>
         </div>
-        <p class="mt-3 text-xs text-slate-400 leading-relaxed">Nguồn: Sheet <span class="text-slate-200 font-medium">VẬN CHUYỂN TMĐT</span> (A:G)</p>
       </div>
     </section>
 
@@ -210,10 +238,6 @@
       </div>
       <p id="capNote" class="hidden px-5 py-3 text-xs text-slate-400 border-t border-slate-700/80"></p>
     </section>
-
-    <footer class="text-center text-xs text-slate-500 pb-4">
-      Dữ liệu được đọc trực tiếp từ Google Sheets. Mọi thao tác lọc, tìm kiếm hay xuất CSV đều không làm thay đổi file gốc.
-    </footer>
   </div>
 
   <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-sm text-white shadow-2xl flex items-center gap-2 animate-fade-in">
@@ -291,6 +315,59 @@
       };
       fill(t.go, 'goTotal', 'goDetail', 'todayDateGo');
       fill(t.back, 'backTotal', 'backDetail', 'todayDateBack');
+    }
+
+    const monthCache = {};
+    async function loadMonth(ym, force) {
+      const url = lsGet('url').trim(), key = lsGet('key').trim();
+      if (!url || !key) { $('monthStatus').textContent = 'Chưa cài link và mật khẩu'; return; }
+      const ck = ym || 'now';
+      const c = monthCache[ck];
+      if (!force && c && Date.now() - c.t < 60000) { renderMonth(c.data); return; }
+      $('monthStatus').textContent = 'Đang tải…';
+      try {
+        const res = await fetch(url, { method: 'POST', body: JSON.stringify({ key: key, action: 'month', month: ym || '' }) });
+        const data = await res.json();
+        if (!data.ok || !data.months) throw new Error(data.error || 'script chưa được cập nhật bản mới');
+        monthCache[ck] = monthCache[data.month] = { t: Date.now(), data: data };
+        renderMonth(data);
+        $('monthStatus').textContent = '';
+      } catch (e) {
+        $('monthStatus').textContent = 'Không tải được (' + e.message + ')';
+      }
+    }
+
+    function renderMonth(d) {
+      const sel = $('monthSelect');
+      sel.innerHTML = d.months.map(m => `<option value="${m}">${m.slice(5)}/${m.slice(0, 4)}</option>`).join('');
+      sel.value = d.month;
+
+      const g = d.go || {}, b = d.back || {};
+      const n = (o, k) => o[k] || 0;
+      const sum = o => Object.keys(o).reduce((a, k) => a + o[k], 0);
+      const goTotal = sum(g), backTotal = sum(b);
+      const shopeeGo = n(g, 'Shopee') + n(g, 'Hỏa tốc');
+      const otherGo = goTotal - shopeeGo - n(g, 'TikTok');
+      const otherBack = backTotal - n(b, 'Shopee') - n(b, 'TikTok') - n(b, 'Web');
+      const ratio = (back, go) => go > 0 ? Math.round(back / go * 100) + '%' : '—';
+      const cell = v => v === null ? '<span class="text-slate-600">—</span>' : v;
+
+      const rows = [
+        { label: 'Shopee <span class="text-xs text-slate-500">(gồm hỏa tốc)</span>', go: shopeeGo, back: n(b, 'Shopee'), r: ratio(n(b, 'Shopee'), shopeeGo) },
+        { label: '<span class="pl-4 text-xs text-amber-300">trong đó hỏa tốc</span>', go: n(g, 'Hỏa tốc'), back: null, r: null, sub: true },
+        { label: 'TikTok', go: n(g, 'TikTok'), back: n(b, 'TikTok'), r: ratio(n(b, 'TikTok'), n(g, 'TikTok')) },
+        { label: 'Web', go: null, back: n(b, 'Web'), r: null }
+      ];
+      if (otherGo > 0 || otherBack > 0) rows.push({ label: 'Chưa phân loại', go: otherGo, back: otherBack, r: null });
+      rows.push({ label: 'Tổng', go: goTotal, back: backTotal, r: ratio(backTotal, goTotal), total: true });
+
+      $('monthBody').innerHTML = rows.map(r => `
+        <tr class="${r.total ? 'font-semibold text-white border-t border-slate-600' : r.sub ? 'text-slate-400' : 'text-slate-200'}">
+          <td class="py-2.5 pr-4">${r.label}</td>
+          <td class="py-2.5 px-4 text-right">${cell(r.go)}</td>
+          <td class="py-2.5 px-4 text-right">${cell(r.back)}</td>
+          <td class="py-2.5 pl-4 text-right">${r.r === null ? '<span class="text-slate-600">—</span>' : r.r}</td>
+        </tr>`).join('');
     }
 
     function setStatus(text, tone) {
@@ -503,7 +580,12 @@
         if (b) copyText(b.dataset.copy);
       });
 
-      $('btnRefresh').addEventListener('click', () => load(true));
+      $('btnRefresh').addEventListener('click', () => {
+        load(true);
+        if ($('monthSection').open) loadMonth($('monthSelect').value || '', true);
+      });
+      $('monthSection').addEventListener('toggle', () => { if ($('monthSection').open) loadMonth($('monthSelect').value || '', false); });
+      $('monthSelect').addEventListener('change', () => loadMonth($('monthSelect').value, false));
       $('btnExportCsv').addEventListener('click', exportFilteredCsv);
       $('btnSettings').addEventListener('click', () => $('settingsPanel').classList.toggle('hidden'));
       $('btnSaveSettings').addEventListener('click', () => {
