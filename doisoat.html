@@ -91,6 +91,20 @@
       </div>
     </section>
 
+    <!-- Hôm nay: đơn đi / đơn về -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="bg-slate-800/90 border border-sky-500/30 rounded-2xl p-5 shadow-sm">
+        <p class="text-xs font-medium uppercase tracking-wider text-sky-300">Đơn ĐI hôm nay <span id="todayDateGo" class="text-slate-400 normal-case tracking-normal"></span></p>
+        <p id="goTotal" class="mt-2 text-3xl font-bold text-white tabular-nums">—</p>
+        <p id="goDetail" class="mt-1 text-xs text-slate-400">Chế độ "Đơn xuất trong ngày" trên trang quét</p>
+      </div>
+      <div class="bg-slate-800/90 border border-violet-500/30 rounded-2xl p-5 shadow-sm">
+        <p class="text-xs font-medium uppercase tracking-wider text-violet-300">Đơn VỀ hôm nay <span id="todayDateBack" class="text-slate-400 normal-case tracking-normal"></span></p>
+        <p id="backTotal" class="mt-2 text-3xl font-bold text-white tabular-nums">—</p>
+        <p id="backDetail" class="mt-1 text-xs text-slate-400">Chế độ "Hàng hoàn" trên trang quét</p>
+      </div>
+    </section>
+
     <!-- KPI -->
     <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <div class="bg-slate-800/90 border border-slate-700/80 rounded-2xl p-5 shadow-sm">
@@ -263,6 +277,18 @@
       document.body.removeChild(ta);
     }
 
+    function renderToday(t) {
+      const fill = (bucket, totalId, detailId, dateId) => {
+        const keys = Object.keys(bucket || {});
+        const sum = keys.reduce((a, k) => a + bucket[k], 0);
+        $(totalId).textContent = sum;
+        $(dateId).textContent = t.date ? '(' + t.date + ')' : '';
+        $(detailId).textContent = keys.length ? keys.map(k => k + ' ' + bucket[k]).join(' · ') : 'Chưa có đơn nào';
+      };
+      fill(t.go, 'goTotal', 'goDetail', 'todayDateGo');
+      fill(t.back, 'backTotal', 'backDetail', 'todayDateBack');
+    }
+
     function setStatus(text, tone) {
       $('statusText').textContent = text;
       $('statusDot').className = 'inline-block w-2 h-2 rounded-full ' +
@@ -297,8 +323,11 @@
       try {
         const res = await fetch(url, { method: 'POST', body: JSON.stringify({ key: key, action: 'list' }) });
         const data = await res.json();
-        if (!data.ok) throw new Error(data.error || 'lỗi không rõ');
+        if (!data.ok || !Array.isArray(data.rows)) {
+          throw new Error(data.error || 'link /exec này không trả về dữ liệu, có thể là script cũ hoặc sai link, hãy kiểm tra lại ở Cài đặt');
+        }
         allOrders = buildOrders(data.rows || []);
+        if (data.today) renderToday(data.today);
         loadedOnce = true;
         setStatus('Đã cập nhật lúc ' + new Date().toLocaleTimeString('vi-VN'), 'ok');
         if (manual) showToast('Đã làm mới dữ liệu.');
