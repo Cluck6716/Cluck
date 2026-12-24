@@ -83,13 +83,17 @@
           class="md:w-56 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 focus:border-blue-500 text-sm text-white placeholder-slate-500 outline-none" />
         <button id="btnSaveSettings" type="button" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium transition">Lưu và tải</button>
       </div>
-      <div class="pt-1 border-t border-slate-700/80">
+      <div class="pt-1 border-t border-slate-700/80 flex flex-wrap gap-2.5">
         <button id="btnExportCsv" type="button"
           class="mt-3 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 active:scale-[0.98] text-slate-200 text-sm font-medium transition">
           <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
           </svg>
           Xuất CSV đang lọc
+        </button>
+        <button id="btnLogout" type="button" title="Xóa link và mật khẩu đã lưu trên máy này"
+          class="mt-3 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 active:scale-[0.98] text-rose-300 text-sm font-medium transition">
+          Đăng xuất
         </button>
       </div>
     </section>
@@ -271,7 +275,8 @@
     let loading = false;
     let loadedOnce = false;
     let toastTimer = null;
-    const todayYmd = () => new Date().toLocaleDateString('sv');
+    let serverToday = '';   // ngày hôm nay do server trả về (theo múi giờ của Google Sheets)
+    const todayYmd = () => serverToday || new Date().toLocaleDateString('sv');
     let selectedDay = todayYmd();
     let allDays = false;
     let followToday = true;   // chưa chọn ngày khác thì tự theo ngày hôm nay (kể cả khi qua nửa đêm)
@@ -334,14 +339,15 @@
     }
 
     function renderToday(t) {
+      const [ty, tm, td] = todayYmd().split('-');
+      const isToday = t.date === td + '/' + tm + '/' + ty;
       const fill = (bucket, totalId, detailId, dateId) => {
         const keys = Object.keys(bucket || {});
         const sum = keys.reduce((a, k) => a + bucket[k], 0);
         $(totalId).textContent = sum;
-        $(dateId).textContent = t.date ? '(' + t.date + ')' : '';
+        $(dateId).textContent = (t.date && !isToday) ? '(' + t.date + ')' : '';
         $(detailId).textContent = keys.length ? keys.map(k => k + ' ' + bucket[k]).join(' · ') : 'Chưa có đơn nào';
       };
-      const isToday = t.date === new Date().toLocaleDateString('en-GB');
       $('goWhen').textContent = isToday ? 'hôm nay' : 'ngày';
       $('backWhen').textContent = isToday ? 'hôm nay' : 'ngày';
       fill(t.go, 'goTotal', 'goDetail', 'todayDateGo');
@@ -409,10 +415,18 @@
     }
 
     // Cột A:C = Shopee, D = hỏa tốc, E:G = TikTok; cột 7..12 = trạng thái và số tiền tra từ Data Shopee / Data tiktok
-    // Ngày dự phòng lấy từ chữ "dd/MM/yyyy" trong cột Đơn vị lấy hàng / Thời gian scan
+    // Ngày dự phòng lấy từ chữ trong ô: hỗ trợ "dd/MM/yyyy" và "yyyy-MM-dd"
     function carrierDay(text) {
-      const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(text || ''));
+      const t = String(text || '');
+      let m = /(\d{4})-(\d{2})-(\d{2})/.exec(t);
+      if (m) return m[1] + '-' + m[2] + '-' + m[3];
+      m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(t);
       return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : '';
+    }
+    // Mã đơn Shopee bắt đầu bằng 6 chữ số yyMMdd (ngày đặt đơn), dùng làm ngày dự phòng cuối cùng cho hỏa tốc
+    function codeDay(code) {
+      const m = /^(\d{2})(\d{2})(\d{2})/.exec(String(code || ''));
+      return m ? '20' + m[1] + '-' + m[2] + '-' + m[3] : '';
     }
 
     function buildOrders(rows) {
@@ -422,7 +436,7 @@
         const spTrack = String(c[1] || '').trim();
         if (spTrack) sp.push({ platform: 'SHOPEE', orderId: String(c[0] || '').trim() || 'CHƯA CÓ DATA', tracking: spTrack, carrierScan: String(c[2] || '').trim() || 'CHƯA CÓ DATA', status: normalizeStatus(c[7]), amount: num(c[8]), day: c[13] || carrierDay(c[2]) });
         const htCode = String(c[3] || '').trim();
-        if (htCode) ht.push({ platform: 'HOATOC', orderId: htCode, tracking: '', carrierScan: 'Giao hỏa tốc (đơn đi trong ngày)', status: normalizeStatus(c[9]), amount: num(c[10]), day: c[14] || '' });
+        if (htCode) ht.push({ platform: 'HOATOC', orderId: htCode, tracking: String(c[16] || '').trim(), carrierScan: c[17] ? 'Bưu tá lấy hàng: ' + String(c[17]).trim() : 'Giao hỏa tốc (đơn đi trong ngày)', status: normalizeStatus(c[9]), amount: num(c[10]), day: c[14] || carrierDay(c[17]) || codeDay(htCode) });
         const ttTrack = String(c[5] || '').trim();
         if (ttTrack) tt.push({ platform: 'TIKTOK', orderId: String(c[4] || '').trim() || 'CHƯA CÓ DATA', tracking: ttTrack, carrierScan: String(c[6] || '').trim() || 'CHƯA CÓ DATA', status: normalizeStatus(c[11]), amount: num(c[12]), day: c[15] || carrierDay(c[6]) });
       }
@@ -443,12 +457,14 @@
       $('refreshIcon').classList.add('spin');
       if (!loadedOnce) setStatus('Đang tải dữ liệu…', 'busy');
       try {
-        if (followToday && !allDays) { selectedDay = todayYmd(); $('dayPicker').value = selectedDay; }
-        const res = await fetch(url, { method: 'POST', body: JSON.stringify({ key: key, action: 'list', date: allDays ? '' : selectedDay }) });
+        // Đang theo ngày hôm nay thì không gửi ngày, để server tự dùng ngày của nó
+        const res = await fetch(url, { method: 'POST', body: JSON.stringify({ key: key, action: 'list', date: (allDays || followToday) ? '' : selectedDay }) });
         const data = await res.json();
         if (!data.ok || !Array.isArray(data.rows)) {
           throw new Error(data.error || 'link /exec này không trả về dữ liệu, có thể là script cũ hoặc sai link, hãy kiểm tra lại ở Cài đặt');
         }
+        if (data.serverToday) serverToday = data.serverToday;
+        if (followToday && !allDays && serverToday) { selectedDay = serverToday; $('dayPicker').value = selectedDay; }
         allOrders = buildOrders(data.rows || []);
         if (data.today) renderToday(data.today);
         loadedOnce = true;
@@ -470,7 +486,7 @@
     function statusBadge(row) {
       const tone = statusTone(row);
       const base = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border ';
-      if (tone === 'none') return `<span class="${base}bg-rose-500/15 text-rose-400 border-rose-500/30"><span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse"></span>Chưa có trạng thái</span>`;
+      if (tone === 'none') return `<span class="${base}bg-rose-500/15 text-rose-400 border-rose-500/30 cursor-help" title="Chưa tìm thấy đơn này trong Data Shopee / Data tiktok, nên chưa có trạng thái. Dán dữ liệu mới nhất vào tab Data rồi bấm Làm mới."><span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse"></span>Chưa có trạng thái</span>`;
       const cls = tone === 'cancel' ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
                 : tone === 'done' ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                 : 'bg-sky-500/15 text-sky-300 border-sky-500/30';
@@ -558,17 +574,17 @@
           : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-cyan-500/15 text-cyan-300 border border-pink-500/40"><span class="w-1.5 h-1.5 rounded-full bg-pink-400"></span>TIKTOK</span>`;
 
         const orderIdDisplay = row.orderId.toUpperCase() === 'CHƯA CÓ DATA'
-          ? `<span class="text-rose-400/90 font-medium text-xs">CHƯA CÓ DATA</span>`
+          ? `<span class="text-rose-400/90 font-medium text-xs cursor-help" title="Chưa tìm thấy mã vận đơn này trong Data Shopee / Data tiktok nên chưa lấy được mã đơn. Hãy dán dữ liệu mới nhất vào tab Data.">CHƯA CÓ DATA</span>`
           : hot
           ? `<div class="inline-flex items-center gap-2"><span class="font-mono font-medium text-amber-200">${escapeHtml(row.orderId)}</span>${copyBtn(row.orderId)}</div>`
           : `<span class="font-mono text-slate-200">${escapeHtml(row.orderId)}</span>`;
 
-        const trackingDisplay = hot
-          ? `<span class="text-slate-500 text-xs">Không có mã vận đơn</span>`
+        const trackingDisplay = (hot && !row.tracking)
+          ? `<span class="text-slate-500 text-xs" title="Chưa tìm thấy mã vận đơn của đơn này trong Data Shopee (cột H)">Không có mã vận đơn</span>`
           : `<div class="inline-flex items-center gap-2"><span class="font-mono font-medium text-blue-300">${escapeHtml(row.tracking)}</span>${copyBtn(row.tracking)}</div>`;
 
         const carrierDisplay = row.carrierScan.toUpperCase() === 'CHƯA CÓ DATA'
-          ? `<span class="text-amber-300/90 text-xs">CHƯA CÓ DATA</span>`
+          ? `<span class="text-amber-300/90 text-xs cursor-help" title="Chưa có thông tin đơn vị lấy hàng / thời gian scan cho đơn này trong các tab Data.">CHƯA CÓ DATA</span>`
           : `<span class="${hot ? 'text-slate-400 text-xs' : 'text-slate-300'}">${escapeHtml(row.carrierScan)}</span>`;
 
         return `
@@ -679,6 +695,19 @@
       $('monthSection').addEventListener('toggle', () => { if ($('monthSection').open) loadMonth($('monthSelect').value || '', false); });
       $('monthSelect').addEventListener('change', () => loadMonth($('monthSelect').value, false));
       $('btnExportCsv').addEventListener('click', exportFilteredCsv);
+      $('btnLogout').addEventListener('click', () => {
+        if (!confirm('Đăng xuất sẽ xóa link và mật khẩu đã lưu trên máy này (trang quét mã trên máy này cũng cần nhập lại). Tiếp tục?')) return;
+        try { localStorage.removeItem('url'); localStorage.removeItem('key'); } catch (e) {}
+        $('setUrl').value = ''; $('setKey').value = '';
+        allOrders = []; loadedOnce = false;
+        Object.keys(monthCache).forEach(k => delete monthCache[k]);
+        $('monthBody').innerHTML = '';
+        ['goTotal', 'backTotal'].forEach(id => $(id).textContent = '—');
+        ['goDetail', 'backDetail'].forEach(id => $(id).textContent = '');
+        render();
+        setStatus('Đã đăng xuất. Nhập link và mật khẩu để xem lại dữ liệu', 'warn');
+        $('settingsPanel').classList.remove('hidden');
+      });
       $('btnSettings').addEventListener('click', () => $('settingsPanel').classList.toggle('hidden'));
       $('btnSaveSettings').addEventListener('click', () => {
         lsSet('url', $('setUrl').value.trim());
