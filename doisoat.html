@@ -137,7 +137,7 @@
             <tbody id="monthBody" class="divide-y divide-slate-700/60 tabular-nums"></tbody>
           </table>
         </div>
-        <p class="text-xs text-slate-500 leading-relaxed">* Tỷ lệ hoàn = Đơn về ÷ Đơn đi trong cùng tháng, chỉ mang tính ước lượng vì đơn hoàn thường là đơn đã đi từ tháng trước. Số liệu tính từ ngày bắt đầu ghi nhật ký. Web chỉ có chiều về.</p>
+        <p class="text-xs text-slate-500 leading-relaxed">* Tỷ lệ hoàn = Đơn về ÷ Đơn đi trong cùng tháng, chỉ mang tính ước lượng vì đơn hoàn thường là đơn đã đi từ tháng trước. Số liệu tính từ ngày bắt đầu ghi nhật ký.</p>
       </div>
     </details>
 
@@ -156,6 +156,7 @@
           <span class="inline-flex items-center gap-1 text-orange-400 font-medium"><span class="w-2 h-2 rounded-full bg-orange-500"></span>Shopee: <strong id="kpiShopee" class="tabular-nums">0</strong></span>
           <span class="inline-flex items-center gap-1 text-amber-300 font-medium"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Hỏa tốc: <strong id="kpiHoaToc" class="tabular-nums">0</strong></span>
           <span class="inline-flex items-center gap-1 text-cyan-400 font-medium"><span class="w-2 h-2 rounded-full bg-pink-500"></span>TikTok: <strong id="kpiTiktok" class="tabular-nums">0</strong></span>
+          <span class="inline-flex items-center gap-1 text-violet-300 font-medium"><span class="w-2 h-2 rounded-full bg-violet-500"></span>Web: <strong id="kpiWeb" class="tabular-nums">0</strong></span>
         </div>
       </div>
 
@@ -196,10 +197,12 @@
         <div class="mt-3 w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-slate-700 flex">
           <div id="revBarShopee" class="h-full bg-orange-500 transition-all duration-300" style="width: 0%"></div>
           <div id="revBarTiktok" class="h-full bg-pink-500 transition-all duration-300" style="width: 0%"></div>
+          <div id="revBarWeb" class="h-full bg-violet-500 transition-all duration-300" style="width: 0%"></div>
         </div>
         <div class="mt-2 space-y-1 text-xs">
           <p class="flex items-center justify-between gap-2"><span class="inline-flex items-center gap-1.5 text-orange-400 font-medium"><span class="w-2 h-2 rounded-full bg-orange-500"></span>Shopee</span><span id="revShopee" class="text-slate-300 tabular-nums">0 đ · 0%</span></p>
           <p class="flex items-center justify-between gap-2"><span class="inline-flex items-center gap-1.5 text-pink-400 font-medium"><span class="w-2 h-2 rounded-full bg-pink-500"></span>TikTok</span><span id="revTiktok" class="text-slate-300 tabular-nums">0 đ · 0%</span></p>
+          <p class="flex items-center justify-between gap-2"><span class="inline-flex items-center gap-1.5 text-violet-300 font-medium"><span class="w-2 h-2 rounded-full bg-violet-500"></span>Web</span><span id="revWeb" class="text-slate-300 tabular-nums">0 đ · 0%</span></p>
         </div>
       </div>
     </section>
@@ -220,6 +223,7 @@
           <button data-platform="SHOPEE" class="filter-platform">Shopee</button>
           <button data-platform="HOATOC" class="filter-platform">Shopee hỏa tốc</button>
           <button data-platform="TIKTOK" class="filter-platform">TikTok</button>
+          <button data-platform="WEB" class="filter-platform">Web</button>
         </div>
         <div class="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-700 overflow-x-auto">
           <button data-status="ALL" class="filter-status">Tất cả trạng thái</button>
@@ -385,7 +389,7 @@
       const sum = o => Object.keys(o).reduce((a, k) => a + o[k], 0);
       const goTotal = sum(g), backTotal = sum(b);
       const shopeeGo = n(g, 'Shopee') + n(g, 'Hỏa tốc');
-      const otherGo = goTotal - shopeeGo - n(g, 'TikTok');
+      const otherGo = goTotal - shopeeGo - n(g, 'TikTok') - n(g, 'Web');
       const otherBack = backTotal - n(b, 'Shopee') - n(b, 'TikTok') - n(b, 'Web');
       const ratio = (back, go) => go > 0 ? Math.round(back / go * 100) + '%' : '—';
       const cell = v => v === null ? '<span class="text-slate-600">—</span>' : v;
@@ -394,7 +398,7 @@
         { label: 'Shopee <span class="text-xs text-slate-500">(gồm hỏa tốc)</span>', go: shopeeGo, back: n(b, 'Shopee'), r: ratio(n(b, 'Shopee'), shopeeGo) },
         { label: '<span class="pl-4 text-xs text-amber-300">trong đó hỏa tốc</span>', go: n(g, 'Hỏa tốc'), back: null, r: null, sub: true },
         { label: 'TikTok', go: n(g, 'TikTok'), back: n(b, 'TikTok'), r: ratio(n(b, 'TikTok'), n(g, 'TikTok')) },
-        { label: 'Web', go: null, back: n(b, 'Web'), r: null }
+        { label: 'Web', go: n(g, 'Web'), back: n(b, 'Web'), r: ratio(n(b, 'Web'), n(g, 'Web')) }
       ];
       if (otherGo > 0 || otherBack > 0) rows.push({ label: 'Chưa phân loại', go: otherGo, back: otherBack, r: null });
       rows.push({ label: 'Tổng', go: goTotal, back: backTotal, r: ratio(backTotal, goTotal), total: true });
@@ -414,7 +418,7 @@
         (tone === 'ok' ? 'bg-emerald-400' : tone === 'err' ? 'bg-rose-400' : tone === 'warn' ? 'bg-amber-400' : 'bg-sky-400 animate-pulse');
     }
 
-    // Cột A:C = Shopee, D = hỏa tốc, E:G = TikTok; cột 7..12 = trạng thái và số tiền tra từ Data Shopee / Data tiktok
+    // Cột A:C = Shopee, D = hỏa tốc, E:G = TikTok, H = đơn web; cột 7..21 = trạng thái, số tiền, ngày tra từ Data Shopee / Data tiktok / Data Web / Data Web
     // Ngày dự phòng lấy từ chữ trong ô: hỗ trợ "dd/MM/yyyy" và "yyyy-MM-dd"
     function carrierDay(text) {
       const t = String(text || '');
@@ -430,7 +434,7 @@
     }
 
     function buildOrders(rows) {
-      const sp = [], ht = [], tt = [];
+      const sp = [], ht = [], tt = [], wb = [];
       const num = v => (v === null || v === undefined || v === '') ? null : Number(v);
       for (const c of rows) {
         const spTrack = String(c[1] || '').trim();
@@ -440,7 +444,11 @@
         const ttTrack = String(c[5] || '').trim();
         if (ttTrack) tt.push({ platform: 'TIKTOK', orderId: String(c[4] || '').trim() || 'CHƯA CÓ DATA', tracking: ttTrack, carrierScan: String(c[6] || '').trim() || 'CHƯA CÓ DATA', status: normalizeStatus(c[11]), amount: num(c[12]), day: c[15] || carrierDay(c[6]) });
       }
-      return sp.reverse().concat(ht.reverse(), tt.reverse());
+      for (const c of rows) {
+        const webCode = String(c[18] || '').trim();
+        if (webCode) wb.push({ platform: 'WEB', orderId: webCode, tracking: '', carrierScan: 'Đơn website (Haravan)', status: normalizeStatus(c[19]), amount: num(c[20]), day: carrierDay(c[21]) });
+      }
+      return sp.reverse().concat(ht.reverse(), tt.reverse(), wb.reverse());
     }
 
     async function load(manual) {
@@ -486,7 +494,7 @@
     function statusBadge(row) {
       const tone = statusTone(row);
       const base = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border ';
-      if (tone === 'none') return `<span class="${base}bg-rose-500/15 text-rose-400 border-rose-500/30 cursor-help" title="Chưa tìm thấy đơn này trong Data Shopee / Data tiktok, nên chưa có trạng thái. Dán dữ liệu mới nhất vào tab Data rồi bấm Làm mới."><span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse"></span>Chưa có trạng thái</span>`;
+      if (tone === 'none') return `<span class="${base}bg-rose-500/15 text-rose-400 border-rose-500/30 cursor-help" title="Chưa tìm thấy đơn này trong Data Shopee / Data tiktok / Data Web, nên chưa có trạng thái. Dán dữ liệu mới nhất vào tab Data rồi bấm Làm mới."><span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse"></span>Chưa có trạng thái</span>`;
       const cls = tone === 'cancel' ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
                 : tone === 'done' ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                 : 'bg-sky-500/15 text-sky-300 border-sky-500/30';
@@ -512,27 +520,34 @@
       const cancelCount = filtered.filter(isCancel).length;
 
       // Doanh thu: Shopee (gồm hỏa tốc) và TikTok, không tính đơn hủy
-      let revS = 0, revT = 0;
+      let revS = 0, revT = 0, revW = 0;
       for (const r of filtered) {
         if (isCancel(r) || !r.amount) continue;
-        if (r.platform === 'TIKTOK') revT += r.amount; else revS += r.amount;
+        if (r.platform === 'TIKTOK') revT += r.amount;
+        else if (r.platform === 'WEB') revW += r.amount;
+        else revS += r.amount;
       }
-      const revTotal = revS + revT;
+      const revTotal = revS + revT + revW;
       const pS = revTotal > 0 ? Math.round(revS / revTotal * 100) : 0;
-      const pT = revTotal > 0 ? 100 - pS : 0;
+      const pT = revTotal > 0 ? Math.round(revT / revTotal * 100) : 0;
+      const pW = revTotal > 0 ? Math.max(0, 100 - pS - pT) : 0;
+      const webCount = filtered.filter(r => r.platform === 'WEB').length;
 
       $('kpiTotal').textContent = total;
       $('kpiShopee').textContent = shopeeCount;
       $('kpiHoaToc').textContent = hotCount;
       $('kpiTiktok').textContent = tiktokCount;
+      $('kpiWeb').textContent = webCount;
       $('kpiHas').textContent = hasCount;
       $('kpiNone').textContent = noneCount;
       $('kpiCancel').textContent = cancelCount;
       $('revTotal').textContent = fmtMoney(revTotal);
       $('revBarShopee').style.width = pS + '%';
       $('revBarTiktok').style.width = pT + '%';
+      $('revBarWeb').style.width = pW + '%';
       $('revShopee').textContent = fmtMoney(revS) + ' · ' + pS + '%';
       $('revTiktok').textContent = fmtMoney(revT) + ' · ' + pT + '%';
+      $('revWeb').textContent = fmtMoney(revW) + ' · ' + pW + '%';
       $('tableCountBadge').textContent = total + ' dòng';
 
       updateFilterButtons();
@@ -566,26 +581,31 @@
 
       tbody.innerHTML = shown.map(row => {
         const hot = row.platform === 'HOATOC';
+        const web = row.platform === 'WEB';
 
-        const platformBadge = row.platform === 'SHOPEE'
+        const platformBadge = web
+          ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-violet-500/15 text-violet-300 border border-violet-500/40"><span class="w-1.5 h-1.5 rounded-full bg-violet-400"></span>WEB</span>`
+          : row.platform === 'SHOPEE'
           ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-orange-500/15 text-orange-400 border border-orange-500/30"><span class="w-1.5 h-1.5 rounded-full bg-orange-400"></span>SHOPEE</span>`
           : hot
           ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/40"><span class="w-1.5 h-1.5 rounded-full bg-amber-300"></span>SHOPEE HỎA TỐC</span>`
           : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-cyan-500/15 text-cyan-300 border border-pink-500/40"><span class="w-1.5 h-1.5 rounded-full bg-pink-400"></span>TIKTOK</span>`;
 
         const orderIdDisplay = row.orderId.toUpperCase() === 'CHƯA CÓ DATA'
-          ? `<span class="text-rose-400/90 font-medium text-xs cursor-help" title="Chưa tìm thấy mã vận đơn này trong Data Shopee / Data tiktok nên chưa lấy được mã đơn. Hãy dán dữ liệu mới nhất vào tab Data.">CHƯA CÓ DATA</span>`
-          : hot
-          ? `<div class="inline-flex items-center gap-2"><span class="font-mono font-medium text-amber-200">${escapeHtml(row.orderId)}</span>${copyBtn(row.orderId)}</div>`
+          ? `<span class="text-rose-400/90 font-medium text-xs cursor-help" title="Chưa tìm thấy mã vận đơn này trong Data Shopee / Data tiktok / Data Web nên chưa lấy được mã đơn. Hãy dán dữ liệu mới nhất vào tab Data.">CHƯA CÓ DATA</span>`
+          : (hot || web)
+          ? `<div class="inline-flex items-center gap-2"><span class="font-mono font-medium ${web ? 'text-violet-200' : 'text-amber-200'}">${escapeHtml(row.orderId)}</span>${copyBtn(row.orderId)}</div>`
           : `<span class="font-mono text-slate-200">${escapeHtml(row.orderId)}</span>`;
 
-        const trackingDisplay = (hot && !row.tracking)
+        const trackingDisplay = web
+          ? `<span class="text-slate-500 text-xs">Đơn web, không có mã vận đơn</span>`
+          : (hot && !row.tracking)
           ? `<span class="text-slate-500 text-xs" title="Chưa tìm thấy mã vận đơn của đơn này trong Data Shopee (cột H)">Không có mã vận đơn</span>`
           : `<div class="inline-flex items-center gap-2"><span class="font-mono font-medium text-blue-300">${escapeHtml(row.tracking)}</span>${copyBtn(row.tracking)}</div>`;
 
         const carrierDisplay = row.carrierScan.toUpperCase() === 'CHƯA CÓ DATA'
           ? `<span class="text-amber-300/90 text-xs cursor-help" title="Chưa có thông tin đơn vị lấy hàng / thời gian scan cho đơn này trong các tab Data.">CHƯA CÓ DATA</span>`
-          : `<span class="${hot ? 'text-slate-400 text-xs' : 'text-slate-300'}">${escapeHtml(row.carrierScan)}</span>`;
+          : `<span class="${(hot || web) ? 'text-slate-400 text-xs' : 'text-slate-300'}">${escapeHtml(row.carrierScan)}</span>`;
 
         return `
           <tr class="hover:bg-slate-700/35 transition-colors">
