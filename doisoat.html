@@ -248,8 +248,10 @@
               <th class="py-3.5 px-4 font-semibold w-28">Sàn</th>
               <th class="py-3.5 px-4 font-semibold">Mã Đơn</th>
               <th class="py-3.5 px-4 font-semibold">Mã Vận Đơn</th>
-              <th class="py-3.5 px-4 font-semibold">Đơn Vị Lấy Hàng / Thời Gian Scan</th>
-              <th class="py-3.5 px-4 font-semibold">Trạng Thái</th>
+              <th class="py-3.5 px-4 font-semibold align-top">Đơn Vị Lấy Hàng / Thời Gian Scan
+                <select id="selCarrier" aria-label="Lọc theo Đơn Vị Lấy Hàng / Thời Gian Scan" class="mt-1.5 block w-full max-w-[220px] bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-medium normal-case tracking-normal text-slate-200 cursor-pointer"></select></th>
+              <th class="py-3.5 px-4 font-semibold align-top">Trạng Thái
+                <select id="selStatus" aria-label="Lọc theo Trạng Thái" class="mt-1.5 block w-full max-w-[220px] bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-medium normal-case tracking-normal text-slate-200 cursor-pointer"></select></th>
             </tr>
           </thead>
           <tbody id="ordersTableBody" class="divide-y divide-slate-700/60 text-sm"></tbody>
@@ -277,6 +279,8 @@
     let filterPlatform = 'ALL';
     let filterStatus = 'ALL';   // ALL | HAS | NONE | CANCEL
     let searchQuery = '';
+    let pickCarrier = '';   // '' = tất cả, dạng 'SHOPEE|SPX Express' hoặc 'TIKTOK|J&T Express'
+    let pickStatus = '';    // '' = tất cả, '__NONE__' = chưa có trạng thái
     let loading = false;
     let loadedOnce = false;
     let toastTimer = null;
@@ -306,6 +310,71 @@
       return 'progress';
     }
 
+    // ---- Đơn vị vận chuyển ----
+    const CARRIERS = {
+      SHOPEE: ['SPX Express', 'BEST Express', 'GHN - Hàng Cồng Kềnh', 'Giao Hàng Nhanh', 'J&T Express', 'Viettel Post', 'Đang Điều Phối ĐVVC', 'Điểm nhận hàng', 'Others'],
+      TIKTOK: ['J&T Express', 'Vietnam Post', 'BEST Express', 'Viettel Post', 'GHN', 'J&T Cargo VN']
+    };
+    function carrierName(row) {
+      if (row.platform !== 'SHOPEE' && row.platform !== 'TIKTOK') return '';
+      const t = String(row.carrierScan || '').toLowerCase();
+      if (!t || t === 'chưa có data') return '';
+      if (/j&t cargo/.test(t)) return 'J&T Cargo VN';
+      if (/j&t/.test(t)) return 'J&T Express';
+      if (/spx/.test(t)) return 'SPX Express';
+      if (/best/.test(t)) return 'BEST Express';
+      if (/ghn|giao hàng nhanh/.test(t)) {
+        if (row.platform === 'TIKTOK') return 'GHN';
+        return /cồng kềnh/.test(t) ? 'GHN - Hàng Cồng Kềnh' : 'Giao Hàng Nhanh';
+      }
+      if (/viettel/.test(t)) return 'Viettel Post';
+      if (/vietnam post|vnpost/.test(t)) return 'Vietnam Post';
+      if (/điều phối/.test(t)) return 'Đang Điều Phối ĐVVC';
+      if (/điểm nhận/.test(t)) return 'Điểm nhận hàng';
+      return 'Others';
+    }
+    const carrierKey = row => { const n = carrierName(row); return n ? row.platform + '|' + n : ''; };
+
+    // Danh sách trạng thái cố định của Shopee và TikTok (đã bỏ trùng), xếp theo tiến trình đơn
+    const STATUSES = ['Chờ xác nhận', 'Chờ giao hàng', 'Đang chờ lấy hàng', 'Đang trung chuyển', 'Đang giao', 'Đã giao', 'Đã nhận được hàng', 'Hoàn thành', 'Đã hủy'];
+    function statusKey(row) {
+      const s = String(row.status || '').trim().normalize('NFC');
+      if (!s) return '__NONE__';
+      const low = s.toLowerCase();
+      if (low.startsWith('người mua xác nhận đã nhận')) return 'Đã nhận được hàng';
+      return STATUSES.find(x => x.toLowerCase() === low) || s;
+    }
+
+    function fillSelects() {
+      // Số đếm theo ngày / sàn / tìm kiếm đang chọn
+      const keepC = pickCarrier, keepS = pickStatus;
+      pickCarrier = ''; pickStatus = '';
+      const base = getFilteredOrders();
+      pickCarrier = keepC; pickStatus = keepS;
+
+      const cc = {}, sc = {};
+      for (const r of base) {
+        const k = carrierKey(r);
+        if (k && (!keepS || statusKey(r) === keepS)) cc[k] = (cc[k] || 0) + 1;
+        if (!keepC || k === keepC) { const st = statusKey(r); sc[st] = (sc[st] || 0) + 1; }
+      }
+      const opt = (value, label, count) => `<option value="${escapeHtml(value)}">${escapeHtml(label)} (${count || 0})</option>`;
+      const carrierHtml = '<option value="">Tất cả đơn vị</option>' + [['SHOPEE', 'Shopee'], ['TIKTOK', 'TikTok']].map(([p, label]) =>
+        `<optgroup label="${label}">` + CARRIERS[p].map(n => opt(p + '|' + n, n, cc[p + '|' + n])).join('') + '</optgroup>').join('');
+      // Danh sách cố định, cộng thêm trạng thái lạ có trong dữ liệu
+      const names = STATUSES.concat(Object.keys(sc).filter(n => !STATUSES.includes(n)));
+      if (keepS && !names.includes(keepS)) names.push(keepS);
+      const statusHtml = '<option value="">Tất cả trạng thái</option>' +
+        names.map(n => opt(n, n === '__NONE__' ? 'Chưa có trạng thái' : n, sc[n])).join('');
+
+      for (const [id, html, value] of [['selCarrier', carrierHtml, keepC], ['selStatus', statusHtml, keepS]]) {
+        const el = $(id);
+        // chỉ vẽ lại khi có thay đổi, để danh sách đang mở không bị đóng
+        if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+        el.value = value;
+      }
+    }
+
     function getFilteredOrders() {
       const q = searchQuery.trim().toLowerCase();
       return allOrders.filter(row => {
@@ -315,6 +384,8 @@
         if (filterStatus === 'HAS' && !row.status) return false;
         if (filterStatus === 'NONE' && row.status) return false;
         if (filterStatus === 'CANCEL' && !isCancel(row)) return false;
+        if (pickCarrier && carrierKey(row) !== pickCarrier) return false;
+        if (pickStatus && statusKey(row) !== pickStatus) return false;
         if (q) {
           const hot = row.platform === 'HOATOC' ? 'shopee hỏa tốc hoa toc' : '';
           const hay = `${row.orderId} ${row.tracking} ${row.carrierScan} ${row.platform} ${row.status} ${hot}`.toLowerCase();
@@ -516,6 +587,7 @@
       } else {
         $('dayHint').classList.add('hidden');
       }
+      fillSelects();
       const filtered = getFilteredOrders();
       const total = filtered.length;
       const shopeeCount = filtered.filter(r => r.platform === 'SHOPEE').length;
@@ -599,9 +671,7 @@
 
         const orderIdDisplay = row.orderId.toUpperCase() === 'CHƯA CÓ DATA'
           ? `<span class="text-rose-400/90 font-medium text-xs cursor-help" title="Chưa tìm thấy mã vận đơn này trong Data Shopee / Data tiktok / Data Web nên chưa lấy được mã đơn. Hãy dán dữ liệu mới nhất vào tab Data.">CHƯA CÓ DATA</span>`
-          : (hot || web)
-          ? `<div class="inline-flex items-center gap-2"><span class="font-mono font-medium ${web ? 'text-violet-200' : 'text-amber-200'}">${escapeHtml(row.orderId)}</span>${copyBtn(row.orderId)}</div>`
-          : `<span class="font-mono text-slate-200">${escapeHtml(row.orderId)}</span>`;
+          : `<div class="inline-flex items-center gap-2"><span class="font-mono font-medium ${web ? 'text-violet-200' : hot ? 'text-amber-200' : 'text-slate-200'}">${escapeHtml(row.orderId)}</span>${copyBtn(row.orderId)}</div>`;
 
         const trackingDisplay = web
           ? `<span class="text-slate-500 text-xs">Đơn web, không có mã vận đơn</span>`
@@ -691,7 +761,7 @@
       const toggleUndated = () => {
         onlyUndated = !onlyUndated;
         // bỏ các bộ lọc khác để đơn không bị che mất
-        filterPlatform = 'ALL'; filterStatus = 'ALL';
+        filterPlatform = 'ALL'; filterStatus = 'ALL'; pickCarrier = ''; pickStatus = '';
         searchQuery = ''; $('searchInput').value = ''; $('btnClearSearch').classList.add('hidden');
         render();
       };
@@ -708,15 +778,21 @@
         $('searchInput').focus(); render();
       });
 
-      document.querySelectorAll('.filter-platform').forEach(btn => btn.addEventListener('click', () => { filterPlatform = btn.dataset.platform; render(); }));
-      document.querySelectorAll('.filter-status').forEach(btn => btn.addEventListener('click', () => { filterStatus = btn.dataset.status; render(); }));
+      $('selCarrier').addEventListener('change', e => {
+        pickCarrier = e.target.value;
+        if (pickCarrier) filterPlatform = 'ALL';
+        render();
+      });
+      $('selStatus').addEventListener('change', e => { pickStatus = e.target.value; filterStatus = 'ALL'; render(); });
+      document.querySelectorAll('.filter-platform').forEach(btn => btn.addEventListener('click', () => { filterPlatform = btn.dataset.platform; pickCarrier = ''; render(); }));
+      document.querySelectorAll('.filter-status').forEach(btn => btn.addEventListener('click', () => { filterStatus = btn.dataset.status; pickStatus = ''; render(); }));
 
       $('btnQuickFilterCancel').addEventListener('click', () => {
-        filterStatus = 'CANCEL'; filterPlatform = 'ALL'; render();
+        filterStatus = 'CANCEL'; filterPlatform = 'ALL'; pickCarrier = ''; pickStatus = ''; render();
         showToast('Đang hiển thị các đơn hủy.', 'warn');
       });
       $('btnFilterNone').addEventListener('click', () => {
-        filterStatus = 'NONE'; filterPlatform = 'ALL'; render();
+        filterStatus = 'NONE'; filterPlatform = 'ALL'; pickCarrier = ''; pickStatus = ''; render();
         showToast('Đang hiển thị các đơn chưa có trạng thái.', 'warn');
       });
 
