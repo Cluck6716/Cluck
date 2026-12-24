@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VẬN CHUYỂN TMĐT</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Cpath fill='white' d='M4 9h15v13H4zM20 13h5l3 4v5h-8z'/%3E%3Ccircle cx='10' cy='23' r='3' fill='white' stroke='%232563eb' stroke-width='1.5'/%3E%3Ccircle cx='23' cy='23' r='3' fill='white' stroke='%232563eb' stroke-width='1.5'/%3E%3C/svg%3E">
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -71,7 +72,7 @@
       </div>
     </header>
 
-    <p id="dayHint" class="hidden text-xs text-amber-300"></p>
+    <p id="dayHint" role="button" tabindex="0" class="hidden text-xs text-amber-300 cursor-pointer underline underline-offset-2"></p>
 
     <!-- Cài đặt: kết nối và xuất CSV -->
     <section id="settingsPanel" class="hidden bg-slate-800/80 border border-slate-700/80 rounded-2xl p-4 space-y-3 animate-fade-in">
@@ -283,6 +284,7 @@
     const todayYmd = () => serverToday || new Date().toLocaleDateString('sv');
     let selectedDay = todayYmd();
     let allDays = false;
+    let onlyUndated = false;  // đang xem riêng các đơn chưa rõ ngày
     let followToday = true;   // chưa chọn ngày khác thì tự theo ngày hôm nay (kể cả khi qua nửa đêm)
 
     const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
@@ -308,7 +310,8 @@
       const q = searchQuery.trim().toLowerCase();
       return allOrders.filter(row => {
         if (filterPlatform !== 'ALL' && row.platform !== filterPlatform) return false;
-        if (!allDays && row.day !== selectedDay) return false;
+        if (onlyUndated) { if (row.day) return false; }
+        else if (!allDays && row.day !== selectedDay) return false;
         if (filterStatus === 'HAS' && !row.status) return false;
         if (filterStatus === 'NONE' && row.status) return false;
         if (filterStatus === 'CANCEL' && !isCancel(row)) return false;
@@ -504,8 +507,11 @@
 
     function render() {
       const unknownDay = allOrders.filter(r => !r.day).length;
-      if (!allDays && unknownDay > 0) {
-        $('dayHint').textContent = 'Có ' + unknownDay + ' đơn chưa rõ ngày, chỉ hiện khi chọn "Tất cả ngày".';
+      if (unknownDay === 0) onlyUndated = false;
+      if (unknownDay > 0 && (onlyUndated || !allDays)) {
+        $('dayHint').textContent = onlyUndated
+          ? 'Đang xem ' + unknownDay + ' đơn chưa rõ ngày. Bấm vào đây để quay lại.'
+          : 'Có ' + unknownDay + ' đơn chưa rõ ngày. Bấm vào đây để xem.';
         $('dayHint').classList.remove('hidden');
       } else {
         $('dayHint').classList.add('hidden');
@@ -666,6 +672,7 @@
       $('dayPicker').addEventListener('change', e => {
         if (!e.target.value) return;
         selectedDay = e.target.value;
+        onlyUndated = false;
         allDays = false;
         followToday = selectedDay === todayYmd();
         updateDayControls();
@@ -674,12 +681,22 @@
       });
       $('btnAllDays').addEventListener('click', () => {
         allDays = !allDays;
+        onlyUndated = false;
         if (!allDays) { selectedDay = $('dayPicker').value || todayYmd(); followToday = selectedDay === todayYmd(); }
         updateDayControls();
         render();
         load(false);
       });
 
+      const toggleUndated = () => {
+        onlyUndated = !onlyUndated;
+        // bỏ các bộ lọc khác để đơn không bị che mất
+        filterPlatform = 'ALL'; filterStatus = 'ALL';
+        searchQuery = ''; $('searchInput').value = ''; $('btnClearSearch').classList.add('hidden');
+        render();
+      };
+      $('dayHint').addEventListener('click', toggleUndated);
+      $('dayHint').addEventListener('keydown', e => { if (e.key === 'Enter') toggleUndated(); });
       $('searchInput').addEventListener('input', e => {
         searchQuery = e.target.value;
         $('btnClearSearch').classList.toggle('hidden', !searchQuery);
