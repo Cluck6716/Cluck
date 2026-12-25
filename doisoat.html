@@ -161,16 +161,16 @@
         </div>
       </div>
 
-      <!-- Đã có / chưa có trạng thái -->
+      <!-- Bưu tá đã lấy hàng / các đơn chưa SCAN -->
       <div class="bg-slate-800/90 border border-slate-700/80 rounded-2xl p-5 shadow-sm">
         <div class="flex items-center justify-between">
-          <p class="text-xs font-medium uppercase tracking-wider text-slate-400">Đã có trạng thái</p>
+          <p class="text-xs font-medium uppercase tracking-wider text-slate-400">Bưu tá đã lấy hàng</p>
           <span class="p-2 rounded-lg bg-emerald-500/15 text-emerald-400">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
           </span>
         </div>
         <p id="kpiHas" class="mt-3 text-3xl font-bold text-emerald-400 tabular-nums">0</p>
-        <p class="mt-2 text-xs text-slate-400">Chưa có trạng thái:
+        <p class="mt-2 text-xs text-slate-400">Các đơn chưa SCAN:
           <button id="btnFilterNone" type="button" class="font-semibold text-amber-300 hover:text-amber-200 underline underline-offset-2 tabular-nums"><span id="kpiNone">0</span></button>
         </p>
       </div>
@@ -185,7 +185,7 @@
           </span>
         </div>
         <p id="kpiCancel" class="relative mt-3 text-3xl font-bold text-rose-400 tabular-nums">0</p>
-        <button id="btnQuickFilterCancel" type="button" class="relative mt-2 text-xs text-rose-300 hover:text-rose-200 underline underline-offset-2 transition">Lọc nhanh đơn hủy →</button>
+        <p class="relative mt-2 text-xs font-medium text-rose-300">Vui lòng không bàn giao cho ĐVVC</p>
       </div>
 
       <!-- Doanh thu -->
@@ -227,9 +227,9 @@
           <button data-platform="WEB" class="filter-platform">Web</button>
         </div>
         <div class="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-700 overflow-x-auto">
-          <button data-status="ALL" class="filter-status">Tất cả trạng thái</button>
-          <button data-status="HAS" class="filter-status">Đã có trạng thái</button>
-          <button data-status="NONE" class="filter-status">Chưa có trạng thái</button>
+          <button data-status="ALL" class="filter-status">Tất cả</button>
+          <button data-status="HAS" class="filter-status">Đã lấy hàng</button>
+          <button data-status="NONE" class="filter-status">Chưa lấy hàng</button>
           <button data-status="CANCEL" class="filter-status">Đơn hủy</button>
         </div>
       </div>
@@ -262,6 +262,8 @@
       <p id="capNote" class="hidden px-5 py-3 text-xs text-slate-400 border-t border-slate-700/80"></p>
     </section>
   </div>
+
+  <div id="itemPop" class="hidden absolute z-40 w-72 max-w-[calc(100vw-1.5rem)] rounded-xl border border-slate-600 bg-slate-800 shadow-2xl p-3 text-sm animate-fade-in"></div>
 
   <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-sm text-white shadow-2xl flex items-center gap-2 animate-fade-in">
     <span id="toastDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
@@ -344,6 +346,32 @@
       catch (err) { showToast('Không thể copy tự động, hãy chọn thủ công.', 'error'); }
       document.body.removeChild(ta);
     }
+
+    // ---- Ô nhỏ hiện mã sản phẩm và số lượng khi bấm vào mã đơn ----
+    let popKey = '';
+    const rowKey = r => r.platform + '|' + r.orderId;
+    function itemsHtml(row) {
+      const items = row.items || [];
+      const head = `<p class="text-xs text-slate-400 mb-2">Sản phẩm của đơn <span class="font-mono text-slate-200">${escapeHtml(row.orderId)}</span></p>`;
+      if (!items.length) {
+        return head + `<p class="text-xs text-slate-400">${row.platform === 'WEB' ? 'Đơn web chưa có dữ liệu sản phẩm.' : 'Chưa tìm thấy sản phẩm của đơn này trong Data Shopee / Data tiktok.'}</p>`;
+      }
+      const total = items.reduce((a, it) => a + (Number(it[1]) || 0), 0);
+      return head + '<ul class="space-y-1.5">' + items.map(it =>
+        `<li class="flex items-start justify-between gap-3"><span class="font-mono text-slate-100 break-all">${escapeHtml(it[0])}</span><span class="shrink-0 text-slate-300 tabular-nums">SL: <b class="text-white">${escapeHtml(it[1])}</b></span></li>`
+      ).join('') + '</ul>' + (items.length > 1 ? `<p class="mt-2 pt-2 border-t border-slate-700 text-xs text-slate-400">Tổng ${total} sản phẩm</p>` : '');
+    }
+    function showPop(anchor, row) {
+      const pop = $('itemPop');
+      pop.innerHTML = itemsHtml(row);
+      pop.classList.remove('hidden');
+      const r = anchor.getBoundingClientRect();
+      const maxLeft = window.scrollX + document.documentElement.clientWidth - pop.offsetWidth - 12;
+      pop.style.left = Math.max(window.scrollX + 12, Math.min(r.left + window.scrollX, maxLeft)) + 'px';
+      pop.style.top = (r.bottom + window.scrollY + 6) + 'px';
+      popKey = rowKey(row);
+    }
+    function hidePop() { $('itemPop').classList.add('hidden'); popKey = ''; }
 
     function renderToday(t) {
       const [ty, tm, td] = todayYmd().split('-');
@@ -441,15 +469,15 @@
       const num = v => (v === null || v === undefined || v === '') ? null : Number(v);
       for (const c of rows) {
         const spTrack = String(c[1] || '').trim();
-        if (spTrack) sp.push({ platform: 'SHOPEE', orderId: String(c[0] || '').trim() || 'CHƯA CÓ DATA', tracking: spTrack, carrierScan: String(c[2] || '').trim() || 'CHƯA CÓ DATA', status: normalizeStatus(c[7]), amount: num(c[8]), day: c[13] || carrierDay(c[2]) });
+        if (spTrack) sp.push({ platform: 'SHOPEE', orderId: String(c[0] || '').trim() || 'CHƯA CÓ DATA', tracking: spTrack, carrierScan: String(c[2] || '').trim() || 'CHƯA CÓ DATA', status: normalizeStatus(c[7]), amount: num(c[8]), day: c[13] || carrierDay(c[2]), items: c[22] || [] });
         const htCode = String(c[3] || '').trim();
-        if (htCode) ht.push({ platform: 'HOATOC', orderId: htCode, tracking: String(c[16] || '').trim(), carrierScan: c[17] ? 'Bưu tá lấy hàng: ' + String(c[17]).trim() : 'Giao hỏa tốc (đơn đi trong ngày)', status: normalizeStatus(c[9]), amount: num(c[10]), day: c[14] || carrierDay(c[17]) || codeDay(htCode) });
+        if (htCode) ht.push({ platform: 'HOATOC', orderId: htCode, tracking: String(c[16] || '').trim(), carrierScan: c[17] ? 'Bưu tá lấy hàng: ' + String(c[17]).trim() : 'Giao hỏa tốc (đơn đi trong ngày)', status: normalizeStatus(c[9]), amount: num(c[10]), day: c[14] || carrierDay(c[17]) || codeDay(htCode), items: c[23] || [] });
         const ttTrack = String(c[5] || '').trim();
-        if (ttTrack) tt.push({ platform: 'TIKTOK', orderId: String(c[4] || '').trim() || 'CHƯA CÓ DATA', tracking: ttTrack, carrierScan: String(c[6] || '').trim() || 'CHƯA CÓ DATA', status: normalizeStatus(c[11]), amount: num(c[12]), day: c[15] || carrierDay(c[6]) });
+        if (ttTrack) tt.push({ platform: 'TIKTOK', orderId: String(c[4] || '').trim() || 'CHƯA CÓ DATA', tracking: ttTrack, carrierScan: String(c[6] || '').trim() || 'CHƯA CÓ DATA', status: normalizeStatus(c[11]), amount: num(c[12]), day: c[15] || carrierDay(c[6]), items: c[24] || [] });
       }
       for (const c of rows) {
         const webCode = String(c[18] || '').trim();
-        if (webCode) wb.push({ platform: 'WEB', orderId: webCode, tracking: '', carrierScan: 'Đơn website (Haravan)', status: normalizeStatus(c[19]), amount: num(c[20]), day: carrierDay(c[21]) });
+        if (webCode) wb.push({ platform: 'WEB', orderId: webCode, tracking: '', carrierScan: 'Đơn website (Haravan)', status: normalizeStatus(c[19]), amount: num(c[20]), day: carrierDay(c[21]), items: [] });
       }
       return sp.reverse().concat(ht.reverse(), tt.reverse(), wb.reverse());
     }
@@ -564,6 +592,7 @@
 
       if (total === 0) {
         tbody.innerHTML = '';
+        hidePop();
         capNote.classList.add('hidden');
         if (!loadedOnce) {
           $('emptyTitle').textContent = loading ? 'Đang tải dữ liệu…' : 'Chưa có dữ liệu';
@@ -599,7 +628,7 @@
 
         const orderIdDisplay = row.orderId.toUpperCase() === 'CHƯA CÓ DATA'
           ? `<span class="text-rose-400/90 font-medium text-xs cursor-help" title="Chưa tìm thấy mã vận đơn này trong Data Shopee / Data tiktok / Data Web nên chưa lấy được mã đơn. Hãy dán dữ liệu mới nhất vào tab Data.">CHƯA CÓ DATA</span>`
-          : `<div class="inline-flex items-center gap-2"><span class="font-mono font-medium ${web ? 'text-violet-200' : hot ? 'text-amber-200' : 'text-slate-200'}">${escapeHtml(row.orderId)}</span>${copyBtn(row.orderId)}</div>`;
+          : `<div class="inline-flex items-center gap-2"><span class="order-pop cursor-pointer hover:underline decoration-dotted underline-offset-4 font-mono font-medium ${web ? 'text-violet-200' : hot ? 'text-amber-200' : 'text-slate-200'}" data-key="${escapeHtml(row.platform + '|' + row.orderId)}" title="Bấm để xem mã sản phẩm và số lượng">${escapeHtml(row.orderId)}</span>${copyBtn(row.orderId)}</div>`;
 
         const trackingDisplay = web
           ? `<span class="text-slate-500 text-xs">Đơn web, không có mã vận đơn</span>`
@@ -620,6 +649,13 @@
             <td class="py-3.5 px-4">${statusBadge(row)}</td>
           </tr>`;
       }).join('');
+
+      // Làm mới dữ liệu xong thì giữ ô sản phẩm đang mở (nếu đơn đó vẫn còn trong bảng)
+      if (popKey) {
+        const anchor = [...tbody.querySelectorAll('.order-pop')].find(x => x.dataset.key === popKey);
+        const row = allOrders.find(r => rowKey(r) === popKey);
+        if (anchor && row) showPop(anchor, row); else hidePop();
+      }
     }
 
     function updateDayControls() {
@@ -709,19 +745,24 @@
       document.querySelectorAll('.filter-platform').forEach(btn => btn.addEventListener('click', () => { filterPlatform = btn.dataset.platform; render(); }));
       document.querySelectorAll('.filter-status').forEach(btn => btn.addEventListener('click', () => { filterStatus = btn.dataset.status; render(); }));
 
-      $('btnQuickFilterCancel').addEventListener('click', () => {
-        filterStatus = 'CANCEL'; filterPlatform = 'ALL'; render();
-        showToast('Đang hiển thị các đơn hủy.', 'warn');
-      });
       $('btnFilterNone').addEventListener('click', () => {
         filterStatus = 'NONE'; filterPlatform = 'ALL'; render();
-        showToast('Đang hiển thị các đơn chưa có trạng thái.', 'warn');
+        showToast('Đang hiển thị các đơn chưa SCAN.', 'warn');
       });
 
       $('ordersTableBody').addEventListener('click', e => {
         const b = e.target.closest('.btn-copy');
-        if (b) copyText(b.dataset.copy);
+        if (b) { copyText(b.dataset.copy); return; }
+        const op = e.target.closest('.order-pop');
+        if (op) {
+          const row = allOrders.find(r => rowKey(r) === op.dataset.key);
+          if (!row) return;
+          if (popKey === rowKey(row)) hidePop(); else showPop(op, row);
+        }
       });
+      // Bấm ra ngoài hoặc nhấn Esc thì đóng ô sản phẩm
+      document.addEventListener('click', e => { if (!e.target.closest('.order-pop') && !e.target.closest('#itemPop')) hidePop(); });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') hidePop(); });
 
       $('btnRefresh').addEventListener('click', () => {
         load(true);
