@@ -161,7 +161,7 @@
         </div>
       </div>
 
-      <!-- Bưu tá đã lấy hàng / các đơn chưa SCAN -->
+      <!-- Bưu tá đã lấy hàng / chưa lấy hàng -->
       <div class="bg-slate-800/90 border border-slate-700/80 rounded-2xl p-5 shadow-sm">
         <div class="flex items-center justify-between">
           <p class="text-xs font-medium uppercase tracking-wider text-slate-400">Bưu tá đã lấy hàng</p>
@@ -170,7 +170,7 @@
           </span>
         </div>
         <p id="kpiHas" class="mt-3 text-3xl font-bold text-emerald-400 tabular-nums">0</p>
-        <p class="mt-2 text-xs text-slate-400">Các đơn chưa SCAN:
+        <p class="mt-2 text-xs text-slate-400">Chưa lấy hàng:
           <button id="btnFilterNone" type="button" class="font-semibold text-amber-300 hover:text-amber-200 underline underline-offset-2 tabular-nums"><span id="kpiNone">0</span></button>
         </p>
       </div>
@@ -485,6 +485,25 @@
       return sp.reverse().concat(ht.reverse(), tt.reverse(), wb.reverse());
     }
 
+    // ---- Dữ liệu lần trước (lưu trên máy này) để hiện ngay khi mở trang ----
+    const CACHE_KEY = 'doisoatCache';
+    const clearCache = () => { try { localStorage.removeItem(CACHE_KEY); } catch (e) {} };
+    function saveCache(data) {
+      clearCache();
+      lsSet(CACHE_KEY, JSON.stringify({ at: Date.now(), data: data }));
+    }
+    function showCache() {
+      if (!lsGet('url') || !lsGet('key')) return;
+      try {
+        const c = JSON.parse(lsGet(CACHE_KEY));
+        allOrders = buildOrders(c.data.rows);
+        // số "hôm nay" chỉ dùng lại nếu được lưu đúng trong hôm nay
+        if (c.data.today && c.data.serverToday === todayYmd()) renderToday(c.data.today);
+        loadedOnce = true;
+        setStatus('Đang hiển thị dữ liệu lúc ' + new Date(c.at).toLocaleString('vi-VN') + ', đang tải mới…', 'busy');
+      } catch (e) { /* chưa có dữ liệu lưu */ }
+    }
+
     async function load(manual) {
       const url = lsGet('url').trim();
       const key = lsGet('key').trim();
@@ -508,6 +527,7 @@
         if (data.serverToday) serverToday = data.serverToday;
         if (followToday && !allDays && serverToday) { selectedDay = serverToday; $('dayPicker').value = selectedDay; }
         allOrders = buildOrders(data.rows || []);
+        if (followToday) saveCache(data);
         if (data.today) renderToday(data.today);
         loadedOnce = true;
         setStatus('Đã cập nhật lúc ' + new Date().toLocaleTimeString('vi-VN'), 'ok');
@@ -524,6 +544,17 @@
 
     const COPY_SVG = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75" /></svg>';
     const copyBtn = v => `<button type="button" data-copy="${escapeHtml(v)}" title="Copy" class="btn-copy p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-700 transition">${COPY_SVG}</button>`;
+
+    // Một mã vận đơn gắn với nhiều mã đơn khác nhau: trả về { MÃ_VẬN_ĐƠN: Set(mã đơn) }
+    function trackingIds() {
+      const map = {};
+      for (const r of allOrders) {
+        const t = r.tracking.toUpperCase(), id = r.orderId.toUpperCase();
+        if (!t || t === 'CHƯA CÓ DATA' || !id || id === 'CHƯA CÓ DATA') continue;
+        (map[t] = map[t] || new Set()).add(id);
+      }
+      return map;
+    }
 
     function statusBadge(row) {
       const tone = statusTone(row);
@@ -617,6 +648,7 @@
         capNote.classList.add('hidden');
       }
 
+      const dupes = trackingIds();
       tbody.innerHTML = shown.map(row => {
         const hot = row.platform === 'HOATOC';
         const web = row.platform === 'WEB';
@@ -639,15 +671,20 @@
           ? `<span class="text-slate-500 text-xs" title="Chưa tìm thấy mã vận đơn của đơn này trong Data Shopee (cột H)">Không có mã vận đơn</span>`
           : `<div class="inline-flex items-center gap-2"><span class="font-mono font-medium text-blue-300">${escapeHtml(row.tracking)}</span>${copyBtn(row.tracking)}</div>`;
 
+        const others = [...(dupes[row.tracking.toUpperCase()] || [])].filter(id => id !== row.orderId.toUpperCase());
+        const dupeNote = others.length
+          ? `<div class="mt-1 text-[11px] font-semibold text-rose-400">⚠ Trùng mã vận đơn với ${escapeHtml(others.join(', '))}</div>`
+          : '';
+
         const carrierDisplay = row.carrierScan.toUpperCase() === 'CHƯA CÓ DATA'
           ? `<span class="text-amber-300/90 text-xs cursor-help" title="Chưa có thông tin đơn vị lấy hàng / thời gian scan cho đơn này trong các tab Data.">CHƯA CÓ DATA</span>`
           : `<span class="${(hot || web) ? 'text-slate-400 text-xs' : 'text-slate-300'}">${escapeHtml(row.carrierScan)}</span>`;
 
         return `
-          <tr class="hover:bg-slate-700/35 transition-colors">
+          <tr class="${others.length ? 'bg-rose-500/15' : ''} hover:bg-slate-700/35 transition-colors">
             <td class="py-3.5 px-4 whitespace-nowrap">${platformBadge}</td>
             <td class="py-3.5 px-4 whitespace-nowrap">${orderIdDisplay}</td>
-            <td class="py-3.5 px-4 whitespace-nowrap">${trackingDisplay}</td>
+            <td class="py-3.5 px-4 whitespace-nowrap">${trackingDisplay}${dupeNote}</td>
             <td class="py-3.5 px-4">${carrierDisplay}</td>
             <td class="py-3.5 px-4">${statusBadge(row)}</td>
           </tr>`;
@@ -703,6 +740,7 @@
       $('dayPicker').value = selectedDay;
       updateDayControls();
       updateFilterButtons();
+      showCache();
       render();
       load(false);
 
@@ -750,7 +788,7 @@
 
       $('btnFilterNone').addEventListener('click', () => {
         filterStatus = 'NONE'; filterPlatform = 'ALL'; render();
-        showToast('Đang hiển thị các đơn chưa SCAN.', 'warn');
+        showToast('Đang hiển thị các đơn chưa lấy hàng.', 'warn');
       });
 
       $('ordersTableBody').addEventListener('click', e => {
@@ -777,6 +815,7 @@
       $('btnLogout').addEventListener('click', () => {
         if (!confirm('Đăng xuất sẽ xóa link và mật khẩu đã lưu trên máy này (trang quét mã trên máy này cũng cần nhập lại). Tiếp tục?')) return;
         try { localStorage.removeItem('url'); localStorage.removeItem('key'); } catch (e) {}
+        clearCache();
         $('setUrl').value = ''; $('setKey').value = '';
         allOrders = []; loadedOnce = false;
         Object.keys(monthCache).forEach(k => delete monthCache[k]);
@@ -789,6 +828,7 @@
       });
       $('btnSettings').addEventListener('click', () => $('settingsPanel').classList.toggle('hidden'));
       $('btnSaveSettings').addEventListener('click', () => {
+        if (lsGet('url') !== $('setUrl').value.trim()) clearCache();
         lsSet('url', $('setUrl').value.trim());
         lsSet('key', $('setKey').value.trim());
         $('settingsPanel').classList.add('hidden');
