@@ -589,8 +589,15 @@
 
       // Doanh thu: Shopee (gồm hỏa tốc) và TikTok, không tính đơn hủy
       let revS = 0, revT = 0, revW = 0;
+      const counted = new Set(); // mỗi mã đơn chỉ cộng tiền một lần, dù nằm trên nhiều dòng
       for (const r of filtered) {
         if (isCancel(r) || !r.amount) continue;
+        const id = r.orderId.toUpperCase();
+        if (id !== 'CHƯA CÓ DATA') {
+          const key = (r.platform === 'HOATOC' ? 'SHOPEE' : r.platform) + '|' + id;
+          if (counted.has(key)) continue;
+          counted.add(key);
+        }
         if (r.platform === 'TIKTOK') revT += r.amount;
         else if (r.platform === 'WEB') revW += r.amount;
         else revS += r.amount;
