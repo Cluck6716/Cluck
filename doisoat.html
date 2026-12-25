@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" class="dark">
+<html lang="vi">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -24,33 +24,133 @@
   </style>
 
   <style id="modern-saas-polish">
-    :root { color-scheme: dark; --saas-bg:#0b1220; --saas-panel:#111c2e; --saas-border:rgba(148,163,184,.16); }
-    body { background: radial-gradient(ellipse at 12% -12%, rgba(37,99,235,.16), transparent 36%), linear-gradient(180deg,#0b1220 0%,#0d1728 55%,#0b1220 100%) !important; letter-spacing:-.012em; }
-    body > div:first-child { background:rgba(6,78,59,.38) !important; backdrop-filter:blur(14px); }
+    :root {
+      color-scheme: light;
+      --saas-bg:#F4F6F2;
+      --saas-panel:#FFFFFF;
+      --saas-border:#E2E8E1;
+      --saas-text:#26382E;
+      --saas-muted:#718078;
+      --saas-accent:#64836F;
+      --saas-accent-dark:#4F6F5A;
+    }
+    html { background:var(--saas-bg); }
+    body {
+      background:
+        radial-gradient(ellipse at 8% -12%, rgba(100,131,111,.10), transparent 36%),
+        linear-gradient(180deg,#F8FAF6 0%,#F1F4EF 100%) !important;
+      color:var(--saas-text) !important;
+      letter-spacing:-.012em;
+    }
+    body > div:first-child {
+      background:rgba(248,250,246,.94) !important;
+      border-color:#DCE7DE !important;
+      backdrop-filter:blur(14px);
+      color:#52665A !important;
+    }
     .max-w-7xl { max-width:1440px !important; }
-    header { padding: 4px 0 10px; }
-    header h1 { letter-spacing:-.04em; }
-    section[class*="rounded-2xl"], details[class*="rounded-2xl"] { box-shadow:0 10px 30px rgba(0,0,0,.13), inset 0 1px 0 rgba(255,255,255,.025); }
-    section[class*="bg-slate-800"], details[class*="bg-slate-800"] { background:linear-gradient(145deg,rgba(20,32,51,.96),rgba(15,26,43,.96)) !important; border-color:var(--saas-border) !important; }
-    input,select,button { transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease; }
-    input:focus,select:focus { box-shadow:0 0 0 3px rgba(59,130,246,.16); }
-    button:focus-visible,[role="button"]:focus-visible { outline:2px solid #60a5fa; outline-offset:3px; }
-    #btnRefresh { box-shadow:0 8px 20px rgba(37,99,235,.22) !important; }
+    header { padding:4px 0 10px; }
+    header h1 { letter-spacing:-.04em; color:#26382E !important; }
+    /* Light palette overrides for the original Tailwind utility classes. */
+    .bg-slate-950,.bg-slate-900,.bg-slate-900\/80,.bg-slate-900\/90 {
+      background-color:#F4F6F2 !important;
+    }
+    .bg-slate-800,.bg-slate-800\/80,.bg-slate-800\/90 {
+      background-color:#FFFFFF !important;
+    }
+    .bg-slate-700,.bg-slate-700\/50 {
+      background-color:#EEF2EC !important;
+    }
+    .text-white { color:#26382E !important; }
+    .text-slate-100,.text-slate-200 { color:#34483B !important; }
+    .text-slate-300 { color:#52665A !important; }
+    .text-slate-400,.text-slate-500 { color:#718078 !important; }
+    .placeholder-slate-500::placeholder { color:#9AA79E !important; opacity:1; }
+    .border-slate-700,.border-slate-700\/80,.border-slate-600 {
+      border-color:#DCE5DB !important;
+    }
+    .divide-slate-700 > :not([hidden]) ~ :not([hidden]) {
+      border-color:#E7ECE5 !important;
+    }
+    section[class*="rounded-2xl"],details[class*="rounded-2xl"] {
+      box-shadow:0 7px 22px rgba(48,68,53,.045),0 1px 2px rgba(48,68,53,.035);
+    }
+    section[class*="bg-slate-800"],details[class*="bg-slate-800"] {
+      background:#FFFFFF !important;
+      border-color:#E2E8E1 !important;
+    }
+    input,select,button {
+      transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease;
+    }
+    input,select {
+      background-color:#FFFFFF !important;
+      color:#26382E !important;
+      border-color:#D5DED4 !important;
+    }
+    input:focus,select:focus {
+      border-color:#91AA97 !important;
+      box-shadow:0 0 0 3px rgba(100,131,111,.14);
+      outline:none;
+    }
+    input[type="date"] { color-scheme:light !important; }
+    button:focus-visible,[role="button"]:focus-visible {
+      outline:2px solid #8EAA94; outline-offset:3px;
+    }
+    #btnRefresh {
+      background:#64836F !important;
+      border-color:#64836F !important;
+      color:#FFFFFF !important;
+      box-shadow:0 7px 16px rgba(100,131,111,.17) !important;
+    }
+    #btnRefresh:hover { background:#4F6F5A !important; }
+    /* Selected filter controls: muted sage rather than saturated blue. */
+    button.bg-blue-600,button.bg-blue-500,
+    .bg-blue-600,.bg-blue-500 {
+      background-color:#64836F !important;
+      border-color:#64836F !important;
+      color:#FFFFFF !important;
+    }
+    .text-blue-400,.text-blue-300 { color:#567761 !important; }
+    .border-blue-500,.border-blue-600 { border-color:#9DB5A1 !important; }
+    .bg-blue-500\/10,.bg-blue-600\/10 { background-color:#EDF3ED !important; }
     #ordersTableBody tr { transition:background .15s ease; }
-    #ordersTableBody tr:hover { background:rgba(59,130,246,.075) !important; }
-    table thead th { position:sticky; top:0; z-index:2; backdrop-filter:blur(12px); }
-    #itemPop { box-shadow:0 18px 55px rgba(0,0,0,.42); border:1px solid rgba(148,163,184,.22); }
+    #ordersTableBody tr:hover { background:#F2F6F1 !important; }
+    table { color:#34483B; }
+    table thead th {
+      position:sticky; top:0; z-index:2;
+      background:rgba(247,249,245,.97) !important;
+      color:#718078 !important;
+      backdrop-filter:blur(12px);
+    }
+    table tbody tr { border-color:#E7ECE5 !important; }
+    #itemPop {
+      background:#FFFFFF !important;
+      color:#26382E !important;
+      box-shadow:0 18px 48px rgba(38,56,46,.13);
+      border:1px solid #DCE5DB !important;
+    }
     .filter-platform,.filter-status { border-radius:9px; }
+    /* Keep semantic colors gentle and legible. */
+    .text-sky-300 { color:#397B8C !important; }
+    .text-violet-300 { color:#79679B !important; }
+    .text-emerald-300 { color:#4F8062 !important; }
+    .text-amber-300 { color:#A77A39 !important; }
     @media (max-width:640px) {
       .max-w-7xl { padding-left:14px !important; padding-right:14px !important; }
       section[class*="rounded-2xl"] { border-radius:16px !important; }
       header { gap:14px !important; }
     }
-    @media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; } }
+    @media (prefers-reduced-motion:reduce) {
+      *,*::before,*::after {
+        animation-duration:.01ms !important;
+        transition-duration:.01ms !important;
+        scroll-behavior:auto !important;
+      }
+    }
   </style>
 
 </head>
-<body class="bg-slate-900 text-slate-100 font-sans min-h-screen antialiased selection:bg-blue-500/30 selection:text-blue-200">
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen antialiased selection:bg-blue-500/20 selection:text-blue-900">
 
   <!-- Thanh trạng thái kết nối -->
   <div class="bg-emerald-950/70 border-b border-emerald-500/30 px-4 py-2 text-center">
