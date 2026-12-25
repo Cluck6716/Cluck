@@ -35,7 +35,6 @@ li{padding:8px 0;border-bottom:1px solid var(--ac);word-break:break-all}
 <div id="modes">
   <button type="button" data-mode="hoan">Hàng hoàn</button>
   <button type="button" data-mode="xuat">Đơn xuất trong ngày</button>
-  <button type="button" data-mode="tra">Hàng trả</button>
 </div>
 <button id="btn">Bật camera</button>
 <p id="bar"><span id="modename"></span> · Hôm nay: <b id="count">0</b> · Đang chờ gửi: <b id="pend">0</b></p>
@@ -57,7 +56,7 @@ if (!$('url').value) $('setup').open = true;
 
 // ---- Chế độ quét và bộ đếm riêng cho từng chế độ (lưu trên máy này) ----
 let last = '';
-const MODE_NAMES = { hoan: 'Hàng hoàn', xuat: 'Đơn xuất', tra: 'Hàng trả' };
+const MODE_NAMES = { hoan: 'Hàng hoàn', xuat: 'Đơn xuất' };
 let mode = 'hoan';
 try { mode = localStorage.getItem('mode') || 'hoan'; } catch (e) {}
 if (!MODE_NAMES[mode]) mode = 'hoan';
@@ -232,8 +231,7 @@ function onScan(raw) {
   }
   if (!confirmed(code)) return;
   const now = Date.now();
-  // Hàng trả cho phép quét liên tiếp nhiều sản phẩm cùng barcode nên khoảng chờ ngắn hơn
-  const same = code === last && now - seen < (mode === 'tra' ? 1200 : 2000); // mã vẫn nằm trước camera
+  const same = code === last && now - seen < 2000; // mã vẫn nằm trước camera
   last = code; seen = now;
   if (!same) enqueue(code);
 }

@@ -301,6 +301,9 @@
       return s;
     }
     const isCancel = r => /hủy/i.test(r.status || '');
+    // Chỉ các trạng thái này mới tính là bưu tá đã lấy hàng
+    const PICKED = ['đang giao', 'đang trung chuyển', 'đã giao'];
+    const isPicked = r => PICKED.includes(String(r.status || '').normalize('NFC').trim().toLowerCase());
     function statusTone(r) {
       if (!r.status) return 'none';
       if (isCancel(r)) return 'cancel';
@@ -314,8 +317,8 @@
         if (filterPlatform !== 'ALL' && row.platform !== filterPlatform) return false;
         if (onlyUndated) { if (row.day) return false; }
         else if (!allDays && row.day !== selectedDay) return false;
-        if (filterStatus === 'HAS' && !row.status) return false;
-        if (filterStatus === 'NONE' && row.status) return false;
+        if (filterStatus === 'HAS' && !isPicked(row)) return false;
+        if (filterStatus === 'NONE' && isPicked(row)) return false;
         if (filterStatus === 'CANCEL' && !isCancel(row)) return false;
         if (q) {
           const hot = row.platform === 'HOATOC' ? 'shopee hỏa tốc hoa toc' : '';
@@ -549,7 +552,7 @@
       const shopeeCount = filtered.filter(r => r.platform === 'SHOPEE').length;
       const hotCount = filtered.filter(r => r.platform === 'HOATOC').length;
       const tiktokCount = filtered.filter(r => r.platform === 'TIKTOK').length;
-      const hasCount = filtered.filter(r => r.status).length;
+      const hasCount = filtered.filter(isPicked).length;
       const noneCount = total - hasCount;
       const cancelCount = filtered.filter(isCancel).length;
 
