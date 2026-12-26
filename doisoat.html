@@ -275,6 +275,7 @@
     .max-w-7xl { max-width:1500px !important; }
   </style>
 
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans min-h-screen antialiased selection:bg-blue-500/20 selection:text-blue-900">
 
@@ -315,12 +316,12 @@
           </svg>
           Làm mới
         </button>
-        <button id="btnExportCsv" type="button"
+        <button id="btnExportXlsx" type="button"
           class="mt-3 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 active:scale-[0.98] text-slate-200 text-sm font-medium transition">
           <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
           </svg>
-          Xuất CSV đang lọc
+          Xuất Excel đang lọc
         </button>
         <button id="btnSettings" type="button" title="Cài đặt"
           class="inline-flex items-center justify-center p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-400 hover:text-slate-200 transition">
@@ -975,24 +976,75 @@
       });
     }
 
-    function exportFilteredCsv() {
+    function exportFilteredXlsx() {
       const rows = getFilteredOrders();
-      if (rows.length === 0) { showToast('Không có dữ liệu để xuất CSV.', 'warn'); return; }
-      const header = ['Sàn', 'Mã Đơn', 'Mã Vận Đơn', 'Đơn Vị Lấy Hàng / Thời Gian Scan', 'Trạng Thái', 'Số Tiền'];
-      const lines = [header.join(',')];
+      if (!rows.length) { showToast('Không có dữ liệu để xuất Excel.', 'warn'); return; }
+      if (!window.XLSX) { showToast('Chưa tải được thư viện Excel. Hãy kiểm tra kết nối mạng rồi tải lại trang.', 'error'); return; }
+
+      const platformName = p => p === 'HOATOC' ? 'SHOPEE HỎA TỐC' : p;
+      const getItems = r => (Array.isArray(r.items) ? r.items : [])
+        .filter(it => Array.isArray(it) && String(it[0] ?? '').trim());
+      const itemText = r => getItems(r)
+        .map(it => `${String(it[0]).trim()} × ${Number(it[1]) || 0}`).join('\n');
+
+      const orderAoa = [[
+        'Sàn', 'Mã đơn', 'Mã vận đơn', 'Đơn vị lấy hàng / Thời gian scan',
+        'Trạng thái', 'Sản phẩm và số lượng', 'Số tiền'
+      ]];
+      const detailAoa = [[
+        'Sàn', 'Mã đơn', 'Mã vận đơn', 'Trạng thái', 'SKU / Sản phẩm', 'Số lượng'
+      ]];
+
       for (const r of rows) {
-        const platform = r.platform === 'HOATOC' ? 'SHOPEE HỎA TỐC' : r.platform;
-        lines.push([platform, r.orderId, r.tracking, r.carrierScan, r.status || 'Chưa có trạng thái', r.amount === null ? '' : r.amount]
-          .map(v => '"' + String(v).replace(/"/g, '""') + '"').join(','));
+        const platform = platformName(r.platform);
+        const orderId = String(r.orderId || '');
+        const tracking = String(r.tracking || '');
+        const status = String(r.status || 'Chưa có trạng thái');
+        const items = getItems(r);
+
+        orderAoa.push([
+          platform, orderId, tracking, String(r.carrierScan || ''),
+          status, itemText(r), r.amount === null || r.amount === undefined ? '' : Number(r.amount)
+        ]);
+
+        if (!items.length) {
+          detailAoa.push([platform, orderId, tracking, status, '', '']);
+        } else {
+          for (const it of items) {
+            detailAoa.push([platform, orderId, tracking, status, String(it[0]), Number(it[1]) || 0]);
+          }
+        }
       }
-      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'VAN_CHUYEN_TMDT.csv';
-      document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast('Đã xuất ' + rows.length + ' dòng ra file CSV.');
+
+      const wb = XLSX.utils.book_new();
+      const wsOrders = XLSX.utils.aoa_to_sheet(orderAoa);
+      const wsDetails = XLSX.utils.aoa_to_sheet(detailAoa);
+      wsOrders['!cols'] = [
+        { wch: 18 }, { wch: 25 }, { wch: 25 }, { wch: 36 },
+        { wch: 25 }, { wch: 48 }, { wch: 18 }
+      ];
+      wsOrders['!rows'] = orderAoa.map((_, i) => ({ hpt: i === 0 ? 24 : 42 }));
+      wsDetails['!cols'] = [
+        { wch: 18 }, { wch: 25 }, { wch: 25 }, { wch: 25 }, { wch: 38 }, { wch: 12 }
+      ];
+
+      for (const ws of [wsOrders, wsDetails]) {
+        if (!ws['!ref']) continue;
+        const range = XLSX.utils.decode_range(ws['!ref']);
+        ws['!autofilter'] = { ref: ws['!ref'] };
+        for (let rr = 1; rr <= range.e.r; rr++) {
+          for (const cc of [1, 2]) {
+            const addr = XLSX.utils.encode_cell({ r: rr, c: cc });
+            if (ws[addr]) ws[addr].t = 's';
+          }
+        }
+      }
+
+      XLSX.utils.book_append_sheet(wb, wsOrders, 'Danh sách đơn');
+      XLSX.utils.book_append_sheet(wb, wsDetails, 'Chi tiết sản phẩm');
+      const datePart = (allDays || followToday) ? 'Tat-ca-ngay' : selectedDay;
+      XLSX.writeFile(wb, `VAN_CHUYEN_TMDT_${datePart}.xlsx`);
+      showToast('Đã xuất ' + rows.length + ' đơn và chi tiết sản phẩm ra Excel.');
     }
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -1073,7 +1125,7 @@
       });
       $('monthSection').addEventListener('toggle', () => { if ($('monthSection').open) loadMonth($('monthSelect').value || '', false); });
       $('monthSelect').addEventListener('change', () => loadMonth($('monthSelect').value, false));
-      $('btnExportCsv').addEventListener('click', exportFilteredCsv);
+      $('btnExportXlsx').addEventListener('click', exportFilteredXlsx);
 
       setInterval(() => { if (!document.hidden) load(false); }, REFRESH_MS);
       document.addEventListener('visibilitychange', () => { if (!document.hidden) load(false); });
