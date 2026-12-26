@@ -816,7 +816,7 @@
           body: JSON.stringify({
             viewerToken: viewerToken,
             action: 'viewer_list',
-            date: (allDays || followToday) ? '' : selectedDay
+            date: allDays ? '' : selectedDay
           })
         });
         const data = await res.json();
