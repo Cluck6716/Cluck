@@ -43,6 +43,13 @@ body[data-mode=hoan]{--ac:#b45309;--ok:#fde3bd}
 #msg{white-space:normal;overflow:hidden;margin:6px 0;padding:8px 10px;min-height:2.6em;line-height:1.3;font-size:15px;border:2px solid var(--ac);border-radius:8px;word-break:break-word;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 #msg.er{border-color:var(--er)}
 #msg.wn{border-color:#b07d00}
+.net{font-size:13px;margin:5px 0;padding:7px 10px;border-radius:8px;background:#eef2f5;color:#425466}
+.net.ok{background:#e4f6eb;color:#176b3a}.net.off{background:#fff0ed;color:#a52a20}
+#historyBox{margin-top:8px;border:1px solid var(--ac);border-radius:8px;padding:8px}
+#historyBox summary{cursor:pointer;font-weight:600}
+#history{margin:4px 0;padding-left:20px;max-height:190px;overflow:auto}
+#history li{font-size:13px;padding:6px 0}
+.secondary{background:transparent;color:var(--fg);font-size:13px;padding:7px}
 </style>
 </head>
 <body>
@@ -58,15 +65,65 @@ body[data-mode=hoan]{--ac:#b45309;--ok:#fde3bd}
 </div>
 <button id="btn">Bật camera</button>
 <p id="bar"><span id="modename"></span> · Hôm nay: <b id="count">0</b> · Đang chờ gửi: <b id="pend">0</b></p>
+<p id="net" class="net" role="status">Đang kiểm tra kết nối…</p>
 <div id="reader"></div>
 <p id="msg" role="status"></p>
 <ul id="list"></ul>
-<div style="height:30vh"></div>
+<details id="historyBox">
+  <summary>Lịch sử quét gần đây (<b id="historyCount">0</b>)</summary>
+  <ul id="history"></ul>
+  <button id="clearHistory" type="button" class="secondary">Xóa lịch sử trên thiết bị</button>
+</details>
+<div style="height:12vh"></div>
 <div id="warn" role="alert" hidden></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const QUEUE_KEY = 'scan-pending-v2';
+const HISTORY_KEY = 'scan-history-v2';
+function readStore(key, fallback) {
+  try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v ?? fallback; }
+  catch (e) { return fallback; }
+}
+function writeStore(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+}
+function updateNetwork() {
+  const el = $('net');
+  const online = navigator.onLine;
+  el.className = 'net ' + (online ? 'ok' : 'off');
+  el.textContent = online ? 'Có kết nối mạng' : 'Mất mạng · Mã mới sẽ được giữ trong hàng chờ trên thiết bị';
+}
+window.addEventListener('online', () => { updateNetwork(); pump(); });
+window.addEventListener('offline', updateNetwork);
+updateNetwork();
+
+function addHistory(text, kind = '') {
+  const history = readStore(HISTORY_KEY, []);
+  history.unshift({ text, kind, at: new Date().toLocaleString('vi-VN') });
+  writeStore(HISTORY_KEY, history.slice(0, 30));
+  renderHistory();
+}
+function renderHistory() {
+  const history = readStore(HISTORY_KEY, []);
+  $('historyCount').textContent = history.length;
+  $('history').replaceChildren();
+  history.slice(0, 20).forEach(item => {
+    const li = document.createElement('li');
+    li.className = item.kind || '';
+    li.textContent = item.at + ' · ' + item.text;
+    $('history').append(li);
+  });
+}
+$('clearHistory').onclick = () => {
+  if (!confirm('Xóa lịch sử quét chỉ lưu trên thiết bị này? Dữ liệu Google Sheets không bị ảnh hưởng.')) return;
+  writeStore(HISTORY_KEY, []);
+  renderHistory();
+};
+renderHistory();
+
 
 // ---- Cài đặt (lưu trên máy) ----
 for (const id of ['url', 'key']) {
@@ -147,16 +204,25 @@ new MutationObserver(muts => {
 }).observe($('list'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 
 // ---- Hàng đợi gửi: gửi lần lượt, tự thử lại khi rớt mạng ----
-const queue = [];
+const queue = readStore(QUEUE_KEY, []).filter(x => x && x.code && x.mode && x.rid).map(x => ({...x, li: null}));
 let busy = false;
-const updatePending = () => $('pend').textContent = queue.length;
+const persistQueue = () => writeStore(QUEUE_KEY, queue.map(({code, mode, rid}) => ({code, mode, rid})));
+const updatePending = () => { $('pend').textContent = queue.length; persistQueue(); };
+function makeQueueLine(job, text) {
+  if (!job.li) {
+    job.li = document.createElement('li');
+    $('list').prepend(job.li);
+  }
+  job.li.textContent = text;
+  while ($('list').children.length > 40) $('list').lastChild.remove();
+}
+queue.forEach(job => makeQueueLine(job, '[' + MODE_NAMES[job.mode] + '] ' + job.code + ': đang chờ gửi…'));
+updatePending();
 
 function enqueue(code) {
-  const li = document.createElement('li');
-  li.textContent = '[' + MODE_NAMES[mode] + '] ' + code + ': đang chờ gửi…';
-  $('list').prepend(li);
-  while ($('list').children.length > 40) $('list').lastChild.remove();
-  queue.push({ code, li, mode, rid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8) });
+  const job = { code, li: null, mode, rid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8) };
+  queue.push(job);
+  makeQueueLine(job, '[' + MODE_NAMES[mode] + '] ' + code + ': đang chờ gửi…');
   updatePending();
   pump();
 }
@@ -165,7 +231,8 @@ async function pump() {
   if (busy) return;
   busy = true;
   while (queue.length) {
-    await send(queue[0]);
+    const ok = await send(queue[0]);
+    if (!ok) break; // giữ nguyên job trong localStorage để thử lại khi mạng/thiết lập được khôi phục
     queue.shift();
     updatePending();
   }
@@ -190,9 +257,10 @@ async function send(job) {
         li.className = 'er';
         li.textContent = tag + code + ': bị trùng với dòng ' + data.row;
         warn('Đơn bị trùng, vui lòng kiểm tra lại\n' + code);
-        return;
+        addHistory(tag + code + ': bị trùng (dòng ' + data.row + ')', 'er');
+        return true;
       }
-      if (data.ok) return saved(job, data);
+      if (data.ok) { saved(job, data); return true; }
       err = data.error || 'lỗi không rõ';
       maybeWritten = false;
       if (/mật khẩu|Không thấy tab/.test(err)) break; // thử lại cũng vô ích
@@ -205,7 +273,9 @@ async function send(job) {
   li.className = 'er';
   li.textContent = tag + code + ': chưa lưu được (' + err + '). Hãy quét lại mã này.';
   warn('Chưa lưu được mã\n' + code);
+  addHistory(tag + code + ': chưa lưu được', 'er');
   last = ''; // cho phép quét lại ngay
+  return false; // giữ job để có thể gửi lại sau
 }
 
 function saved(job, data) {
@@ -226,7 +296,9 @@ function saved(job, data) {
     navigator.vibrate?.(100);
   }
   addCount(m);
+  addHistory(tag + code + ': đã lưu' + (data.route ? ' → ' + data.route : ''), '');
   flash();
+  return true;
 }
 
 // ---- Quét ----
@@ -261,6 +333,9 @@ function onScan(raw) {
 $('test').onclick = () => { beep(880, 120); setTimeout(() => beep(300, 250, 2), 400); navigator.vibrate?.(200); };
 
 let running = false;
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && navigator.onLine) pump();
+});
 
 async function stopCamera() {
   try { await scanner.stop(); scanner.clear(); } catch (e) {}
@@ -290,6 +365,9 @@ $('btn').onclick = async () => {
   }
   $('btn').disabled = false;
 };
+
+// Tự tiếp tục gửi các mã còn tồn tại trong hàng chờ sau khi tải lại trang.
+if (queue.length && navigator.onLine) setTimeout(pump, 300);
 </script>
 </body>
 </html>
