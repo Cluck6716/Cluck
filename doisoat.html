@@ -271,7 +271,7 @@
     .text-sm { font-size:16px !important; }
     table { font-size:15px !important; }
     #settingsPanel,#btnSettings { display:none !important; }
-    #btnExportCsv { font-size:14px !important; }
+    #btnExportXlsx { font-size:14px !important; }
     .max-w-7xl { max-width:1500px !important; }
   </style>
 
@@ -335,7 +335,7 @@
 
     <p id="dayHint" role="button" tabindex="0" class="hidden text-xs text-amber-300 cursor-pointer underline underline-offset-2"></p>
 
-    <!-- Cài đặt: kết nối và xuất CSV -->
+    <!-- Cài đặt nội bộ -->
     <section id="settingsPanel" class="hidden bg-slate-800/80 border border-slate-700/80 rounded-2xl p-4 space-y-3 animate-fade-in">
       <p class="text-xs text-slate-400">Trang xem báo cáo nội bộ. Không có quyền chỉnh sửa dữ liệu.</p>
       <div class="flex flex-col md:flex-row gap-2.5">
@@ -462,6 +462,30 @@
       </div>
     </section>
 
+    <!-- Kiểm tra dữ liệu bất thường: không cảnh báo thiếu trạng thái / thiếu sản phẩm -->
+    <section id="dataQualityPanel" class="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-semibold text-white">Kiểm tra dữ liệu bất thường</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Chỉ hiển thị lỗi cần kiểm tra, không tính đơn hủy là lỗi thiếu ngày.</p>
+        </div>
+        <span id="qualityState" class="text-xs rounded-full px-2.5 py-1 border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">Đang kiểm tra</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button id="qualityDuplicateBtn" type="button" class="text-left bg-slate-900/60 border border-slate-700 rounded-xl p-3 hover:bg-slate-700/50 transition">
+          <span class="block text-xs text-slate-400">Trùng mã vận đơn</span>
+          <strong id="qualityDuplicateCount" class="block mt-1 text-2xl text-white tabular-nums">0</strong>
+          <span class="block text-xs text-slate-500 mt-1">Một mã vận đơn gắn với nhiều mã đơn</span>
+        </button>
+        <button id="qualityUnmatchedBtn" type="button" class="text-left bg-slate-900/60 border border-slate-700 rounded-xl p-3 hover:bg-slate-700/50 transition">
+          <span class="block text-xs text-slate-400">Không tìm thấy mã đơn trong nguồn</span>
+          <strong id="qualityUnmatchedCount" class="block mt-1 text-2xl text-white tabular-nums">0</strong>
+          <span class="block text-xs text-slate-500 mt-1">Có mã vận đơn nhưng chưa đối chiếu được đơn gốc</span>
+        </button>
+      </div>
+      <div id="qualityDetails" class="hidden border-t border-slate-700 pt-3 space-y-2"></div>
+    </section>
+
     <!-- Tìm kiếm và bộ lọc -->
     <section class="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-4">
       <div class="flex flex-col lg:flex-row lg:items-center gap-3">
@@ -534,6 +558,7 @@
     const VIEWER_TOKEN = window.location.hash.slice(1).trim();
 
     let allOrders = [];
+    let sourceWarnings = [];
     let filterPlatform = 'ALL';
     let filterStatus = 'ALL';   // ALL | HAS | NONE | CANCEL
     let searchQuery = '';
@@ -558,7 +583,7 @@
       if (s.toLowerCase().startsWith('người mua xác nhận đã nhận được hàng')) return 'Người mua xác nhận đã nhận được hàng';
       return s;
     }
-    const isCancel = r => /hủy/i.test(r.status || '');
+    const isCancel = r => /hủy|huỷ|cancel(?:led|ed)?/i.test(String(r.status || '').normalize('NFC'));
     // Chỉ các trạng thái này mới tính là bưu tá đã lấy hàng
     const PICKED = ['đang giao', 'đang trung chuyển', 'đã giao'];
     const isPicked = r => PICKED.includes(String(r.status || '').normalize('NFC').trim().toLowerCase());
@@ -729,23 +754,31 @@
     }
 
     function buildOrders(rows) {
-      const sp = [], ht = [], tt = [], wb = [];
       const num = v => (v === null || v === undefined || v === '') ? null : Number(v);
+      const result = [];
+      const seen = new Set();
+      const push = row => {
+        const id = String(row.orderId || '').trim().toUpperCase();
+        const tracking = String(row.tracking || '').trim().toUpperCase();
+        const key = [row.platform, id, tracking].join('|');
+        if (seen.has(key)) return;
+        seen.add(key);
+        result.push(row);
+      };
       for (const c of rows) {
         const spTrack = String(c[1] || '').trim();
-        if (spTrack) sp.push({ platform: 'SHOPEE', orderId: String(c[0] || '').trim() || 'CHƯA CÓ DATA', tracking: spTrack, carrierScan: String(c[2] || '').trim() || 'CHƯA CÓ DATA', status: normalizeStatus(c[7]), amount: num(c[8]), day: c[13] || carrierDay(c[2]), items: c[22] || [] });
+        if (spTrack) push({ platform: 'SHOPEE', orderId: String(c[0] || '').trim() || 'CHƯA CÓ DATA', tracking: spTrack, carrierScan: String(c[2] || '').trim() || 'CHƯA CÓ DATA', status: normalizeStatus(c[7]), amount: num(c[8]), day: c[13] || carrierDay(c[2]), items: c[22] || [] });
         const htCode = String(c[3] || '').trim();
-        if (htCode) ht.push({ platform: 'HOATOC', orderId: htCode, tracking: String(c[16] || '').trim(), carrierScan: c[17] ? 'Bưu tá lấy hàng: ' + String(c[17]).trim() : 'Giao hỏa tốc (đơn đi trong ngày)', status: normalizeStatus(c[9]), amount: num(c[10]), day: c[14] || carrierDay(c[17]) || codeDay(htCode), items: c[23] || [] });
+        if (htCode) push({ platform: 'HOATOC', orderId: htCode, tracking: String(c[16] || '').trim(), carrierScan: c[17] ? 'Bưu tá lấy hàng: ' + String(c[17]).trim() : 'Giao hỏa tốc (đơn đi trong ngày)', status: normalizeStatus(c[9]), amount: num(c[10]), day: c[14] || carrierDay(c[17]) || codeDay(htCode), items: c[23] || [] });
         const ttTrack = String(c[5] || '').trim();
-        if (ttTrack) tt.push({ platform: 'TIKTOK', orderId: String(c[4] || '').trim() || 'CHƯA CÓ DATA', tracking: ttTrack, carrierScan: String(c[6] || '').trim() || 'CHƯA CÓ DATA', status: normalizeStatus(c[11]), amount: num(c[12]), day: c[15] || carrierDay(c[6]), items: c[24] || [] });
+        if (ttTrack) push({ platform: 'TIKTOK', orderId: String(c[4] || '').trim() || 'CHƯA CÓ DATA', tracking: ttTrack, carrierScan: String(c[6] || '').trim() || 'CHƯA CÓ DATA', status: normalizeStatus(c[11]), amount: num(c[12]), day: c[15] || carrierDay(c[6]), items: c[24] || [] });
       }
       for (const c of rows) {
         const webCode = String(c[18] || '').trim();
-        if (webCode) wb.push({ platform: 'WEB', orderId: webCode, tracking: '', carrierScan: 'Đơn website (Haravan)', status: normalizeStatus(c[19]), amount: num(c[20]), day: carrierDay(c[21]), items: [] });
+        if (webCode) push({ platform: 'WEB', orderId: webCode, tracking: '', carrierScan: 'Đơn website (Haravan)', status: normalizeStatus(c[19]), amount: num(c[20]), day: carrierDay(c[21]), items: [] });
       }
-      return sp.reverse().concat(ht.reverse(), tt.reverse(), wb.reverse());
+      return result;
     }
-
     // ---- Dữ liệu lần trước (lưu trên máy này) để hiện ngay khi mở trang ----
     const CACHE_KEY = 'doisoatCache';
     const clearCache = () => { try { localStorage.removeItem(CACHE_KEY); } catch (e) {} };
@@ -783,9 +816,14 @@
           $('dayPicker').value = selectedDay;
         }
         allOrders = buildOrders(data.rows || []);
+        sourceWarnings = Array.isArray(data.sourceWarnings) ? data.sourceWarnings : [];
         if (data.today) renderToday(data.today);
         loadedOnce = true;
-        setStatus('Đã cập nhật lúc ' + new Date().toLocaleTimeString('vi-VN'), 'ok');
+        setStatus(
+          'Đã cập nhật lúc ' + new Date().toLocaleTimeString('vi-VN') +
+          (sourceWarnings.length ? ' · Cảnh báo: ' + sourceWarnings.join('; ') : ''),
+          sourceWarnings.length ? 'warn' : 'ok'
+        );
         if (manual) showToast('Đã làm mới dữ liệu.');
       } catch (e) {
         setStatus('Không tải được dữ liệu (' + e.message + ')', 'err');
@@ -822,6 +860,64 @@
       return `<span class="${base}${cls}"><span class="w-1.5 h-1.5 shrink-0 rounded-full ${dot}"></span><span>${escapeHtml(row.status)}</span></span>`;
     }
 
+    function getDataQuality() {
+      const trackMap = new Map();
+      const unmatched = [];
+      for (const r of allOrders) {
+        const id = String(r.orderId || '').trim();
+        const tracking = String(r.tracking || '').trim();
+        if (id.toUpperCase() === 'CHƯA CÓ DATA') {
+          unmatched.push(r);
+        }
+        if (!tracking || tracking.toUpperCase() === 'CHƯA CÓ DATA' || !id || id.toUpperCase() === 'CHƯA CÓ DATA') continue;
+        const k = r.platform + '|' + tracking.toUpperCase();
+        if (!trackMap.has(k)) trackMap.set(k, new Map());
+        trackMap.get(k).set(id.toUpperCase(), r);
+      }
+      const duplicates = [];
+      for (const [key, orderMap] of trackMap.entries()) {
+        if (orderMap.size > 1) {
+          for (const r of orderMap.values()) duplicates.push({ ...r, duplicateOrders: [...orderMap.keys()] });
+        }
+      }
+      return { duplicates, unmatched };
+    }
+
+    function renderDataQuality() {
+      const q = getDataQuality();
+      $('qualityDuplicateCount').textContent = q.duplicates.length;
+      $('qualityUnmatchedCount').textContent = q.unmatched.length;
+      const total = q.duplicates.length + q.unmatched.length;
+      $('qualityState').textContent = total ? 'Cần kiểm tra' : 'Không phát hiện lỗi';
+      $('qualityState').className = 'text-xs rounded-full px-2.5 py-1 border ' +
+        (total ? 'border-amber-500/30 bg-amber-500/10 text-amber-300' : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300');
+
+      const details = [];
+      q.duplicates.slice(0, 8).forEach(r => {
+        details.push(`<button type="button" data-quality-query="${escapeHtml(r.tracking)}" class="w-full text-left rounded-lg bg-rose-500/10 border border-rose-500/20 px-3 py-2 hover:bg-rose-500/15">
+          <span class="text-xs text-rose-300 font-semibold">Trùng mã vận đơn · ${escapeHtml(r.platform)}</span>
+          <span class="block text-sm text-slate-200 mt-0.5">${escapeHtml(r.tracking)}</span>
+          <span class="block text-xs text-slate-400 mt-0.5">Các mã đơn: ${escapeHtml(r.duplicateOrders.join(', '))}</span>
+        </button>`);
+      });
+      q.unmatched.slice(0, 8).forEach(r => {
+        details.push(`<button type="button" data-quality-query="${escapeHtml(r.tracking)}" class="w-full text-left rounded-lg bg-amber-500/10 border border-amber-500/20 px-3 py-2 hover:bg-amber-500/15">
+          <span class="text-xs text-amber-300 font-semibold">Chưa đối chiếu được mã đơn · ${escapeHtml(r.platform)}</span>
+          <span class="block text-sm text-slate-200 mt-0.5">${escapeHtml(r.tracking)}</span>
+          <span class="block text-xs text-slate-400 mt-0.5">Bấm để tìm mã vận đơn trong danh sách.</span>
+        </button>`);
+      });
+      if (sourceWarnings.length) {
+        details.unshift(`<div class="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">Nguồn dữ liệu: ${escapeHtml(sourceWarnings.join(' · '))}</div>`);
+      }
+      $('qualityDetails').innerHTML = details.length ? details.join('') : '';
+      $('qualityDetails').classList.toggle('hidden', !details.length);
+      $('qualityDuplicateBtn').disabled = q.duplicates.length === 0;
+      $('qualityUnmatchedBtn').disabled = q.unmatched.length === 0;
+      $('qualityDuplicateBtn').classList.toggle('opacity-50', q.duplicates.length === 0);
+      $('qualityUnmatchedBtn').classList.toggle('opacity-50', q.unmatched.length === 0);
+    }
+
     function render() {
       const unknownDay = allOrders.filter(r => !r.day && !isCancel(r)).length;
       if (unknownDay === 0) onlyUndated = false;
@@ -833,6 +929,7 @@
       } else {
         $('dayHint').classList.add('hidden');
       }
+      renderDataQuality();
       const filtered = getFilteredOrders();
       const total = filtered.length;
       const shopeeCount = filtered.filter(r => r.platform === 'SHOPEE').length;
@@ -1082,6 +1179,31 @@
         searchQuery = ''; $('searchInput').value = ''; $('btnClearSearch').classList.add('hidden');
         render();
       };
+      const runQualitySearch = query => {
+        searchQuery = String(query || '');
+        $('searchInput').value = searchQuery;
+        $('btnClearSearch').classList.toggle('hidden', !searchQuery);
+        onlyUndated = false;
+        allDays = true;
+        filterPlatform = 'ALL';
+        filterStatus = 'ALL';
+        updateDayControls();
+        updateFilterButtons();
+        render();
+      };
+      $('qualityDuplicateBtn').addEventListener('click', () => {
+        const q = getDataQuality();
+        if (q.duplicates.length) runQualitySearch(q.duplicates[0].tracking);
+      });
+      $('qualityUnmatchedBtn').addEventListener('click', () => {
+        const q = getDataQuality();
+        if (q.unmatched.length) runQualitySearch(q.unmatched[0].tracking);
+      });
+      $('qualityDetails').addEventListener('click', e => {
+        const b = e.target.closest('[data-quality-query]');
+        if (b) runQualitySearch(b.dataset.qualityQuery);
+      });
+
       $('dayHint').addEventListener('click', toggleUndated);
       $('dayHint').addEventListener('keydown', e => { if (e.key === 'Enter') toggleUndated(); });
       let searchRenderTimer = null;
