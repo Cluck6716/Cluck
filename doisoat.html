@@ -149,6 +149,109 @@
     }
   </style>
 
+
+  <style id="dark-gray-accessibility">
+    :root {
+      color-scheme: dark;
+      --saas-bg:#202327;
+      --saas-panel:#292E33;
+      --saas-panel-soft:#30363C;
+      --saas-border:#414950;
+      --saas-text:#E7EAED;
+      --saas-muted:#AAB2BA;
+      --saas-accent:#829A8B;
+      --saas-accent-dark:#6F8879;
+    }
+    html, body { background:#202327 !important; color:#E7EAED !important; }
+    body {
+      background:
+        radial-gradient(ellipse at 8% -12%, rgba(130,154,139,.09), transparent 38%),
+        linear-gradient(180deg,#24282D 0%,#1E2226 100%) !important;
+      color:#E7EAED !important;
+    }
+    body > div:first-child {
+      background:rgba(34,39,44,.96) !important;
+      border-color:#414950 !important;
+      color:#AAB2BA !important;
+    }
+    header h1 { color:#F0F2F4 !important; }
+    .bg-slate-950,.bg-slate-900,.bg-slate-900\/80,.bg-slate-900\/90 {
+      background-color:#202327 !important;
+    }
+    .bg-slate-800,.bg-slate-800\/80,.bg-slate-800\/90 {
+      background-color:#292E33 !important;
+    }
+    .bg-slate-700,.bg-slate-700\/50 {
+      background-color:#343B42 !important;
+    }
+    .text-white { color:#EDF0F2 !important; }
+    .text-slate-100,.text-slate-200 { color:#E0E5E9 !important; }
+    .text-slate-300 { color:#C2CAD1 !important; }
+    .text-slate-400,.text-slate-500 { color:#A1ABB4 !important; }
+    .placeholder-slate-500::placeholder { color:#89949E !important; opacity:1; }
+    .border-slate-700,.border-slate-700\/80,.border-slate-600 {
+      border-color:#414950 !important;
+    }
+    .divide-slate-700 > :not([hidden]) ~ :not([hidden]) {
+      border-color:#3B4249 !important;
+    }
+    section[class*="rounded-2xl"],details[class*="rounded-2xl"] {
+      background:#292E33 !important;
+      border-color:#414950 !important;
+      box-shadow:0 8px 24px rgba(0,0,0,.16),0 1px 2px rgba(0,0,0,.12) !important;
+    }
+    input,select,textarea {
+      background-color:#252A2F !important;
+      color:#E7EAED !important;
+      border-color:#4A535C !important;
+    }
+    input:focus,select:focus,textarea:focus {
+      border-color:#829A8B !important;
+      box-shadow:0 0 0 3px rgba(130,154,139,.18) !important;
+      outline:none;
+    }
+    input[type="date"] { color-scheme:dark !important; }
+    button { color:#DCE2E6; }
+    button.bg-blue-600,button.bg-blue-500,.bg-blue-600,.bg-blue-500 {
+      background-color:#718A7B !important;
+      border-color:#829A8B !important;
+      color:#FFFFFF !important;
+    }
+    .text-blue-400,.text-blue-300 { color:#A8C2B1 !important; }
+    .border-blue-500,.border-blue-600 { border-color:#829A8B !important; }
+    #btnRefresh {
+      background:#718A7B !important;
+      border-color:#829A8B !important;
+      color:#FFFFFF !important;
+      box-shadow:0 7px 16px rgba(0,0,0,.18) !important;
+    }
+    #btnRefresh:hover { background:#829A8B !important; }
+    .text-sky-300 { color:#83C4D4 !important; }
+    .text-violet-300 { color:#B6A1E0 !important; }
+    .text-emerald-300 { color:#83D3A1 !important; }
+    .text-amber-300 { color:#E8BD75 !important; }
+    .text-rose-300,.text-red-300 { color:#F19A9F !important; }
+    table thead,thead { background:#30363C !important; }
+    tbody tr { border-color:#414950 !important; }
+    ::-webkit-scrollbar-track { background:#202327; }
+    ::-webkit-scrollbar-thumb { background:#4A535C; }
+    ::-webkit-scrollbar-thumb:hover { background:#626D77; }
+
+    /* Increase text sizes by roughly two pixels while preserving layout. */
+    .text-xs { font-size: .875rem !important; line-height:1.35rem !important; }
+    .text-sm { font-size: 1rem !important; line-height:1.5rem !important; }
+    .text-base { font-size: 1.125rem !important; line-height:1.7rem !important; }
+    .text-lg { font-size: 1.375rem !important; line-height:1.9rem !important; }
+    .text-xl { font-size: 1.5rem !important; line-height:2rem !important; }
+    .text-2xl { font-size: 1.75rem !important; line-height:2.2rem !important; }
+    .text-3xl { font-size: 2.125rem !important; line-height:2.5rem !important; }
+    input,select,textarea,button { font-size:1rem; }
+    @media (max-width:640px) {
+      .text-xs { font-size:.8125rem !important; }
+      .text-sm { font-size:.9375rem !important; }
+    }
+  </style>
+
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans min-h-screen antialiased selection:bg-blue-500/20 selection:text-blue-900">
 
