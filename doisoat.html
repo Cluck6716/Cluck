@@ -573,7 +573,7 @@
       const q = searchQuery.trim().toLowerCase();
       return allOrders.filter(row => {
         if (filterPlatform !== 'ALL' && row.platform !== filterPlatform) return false;
-        if (onlyUndated) { if (row.day) return false; }
+        if (onlyUndated) { if (row.day || isCancel(row)) return false; }
         else if (!allDays && row.day !== selectedDay) return false;
         if (filterStatus === 'HAS' && !isPicked(row)) return false;
         if (filterStatus === 'NONE' && isPicked(row)) return false;
@@ -823,7 +823,7 @@
     }
 
     function render() {
-      const unknownDay = allOrders.filter(r => !r.day).length;
+      const unknownDay = allOrders.filter(r => !r.day && !isCancel(r)).length;
       if (unknownDay === 0) onlyUndated = false;
       if (unknownDay > 0 && (onlyUndated || !allDays)) {
         $('dayHint').textContent = onlyUndated
