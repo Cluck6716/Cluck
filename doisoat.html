@@ -1079,5 +1079,66 @@
       document.addEventListener('visibilitychange', () => { if (!document.hidden) load(false); });
     });
   </script>
+
+  <style id="table-contrast-fix">
+    /* Bảng đơn: nền than đồng nhất, hover dịu, chữ luôn đủ tương phản */
+    #ordersTableBody tr,
+    #ordersTableBody tr > td {
+      background-color:#2B3136 !important;
+      color:#E5EAED !important;
+      border-color:#465057 !important;
+    }
+    #ordersTableBody tr:nth-child(even),
+    #ordersTableBody tr:nth-child(even) > td {
+      background-color:#30373C !important;
+    }
+    #ordersTableBody tr:hover,
+    #ordersTableBody tr:hover > td,
+    #ordersTableBody tr:focus-within,
+    #ordersTableBody tr:focus-within > td {
+      background-color:#3A444A !important;
+      color:#F3F6F7 !important;
+    }
+    #ordersTableBody td { vertical-align:middle; }
+    #ordersTableBody td .text-slate-100,
+    #ordersTableBody td .text-slate-200,
+    #ordersTableBody td .text-white {
+      color:#EDF2F4 !important;
+    }
+    #ordersTableBody td .text-slate-300,
+    #ordersTableBody td .text-slate-400,
+    #ordersTableBody td .text-slate-500 {
+      color:#B8C2C7 !important;
+    }
+    table thead th {
+      background:#343C42 !important;
+      color:#D5DDE1 !important;
+      border-color:#4A555B !important;
+    }
+    #itemPop {
+      background:#30383D !important;
+      color:#E9EEF0 !important;
+      border:1px solid #56636A !important;
+      box-shadow:0 16px 38px rgba(0,0,0,.42) !important;
+    }
+    #itemPop p, #itemPop li, #itemPop span {
+      color:#DCE4E7 !important;
+    }
+    #itemPop .text-slate-100,
+    #itemPop .text-slate-200,
+    #itemPop .text-white {
+      color:#F4F7F8 !important;
+    }
+    #itemPop .text-slate-300,
+    #itemPop .text-slate-400,
+    #itemPop .text-slate-500 {
+      color:#BAC5CA !important;
+    }
+    #itemPop .border-slate-700 { border-color:#526067 !important; }
+    @media (prefers-reduced-motion:reduce) {
+      #ordersTableBody tr { transition:none !important; }
+    }
+  </style>
+
 </body>
 </html>
