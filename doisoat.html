@@ -429,18 +429,20 @@
         </p>
       </div>
 
-      <!-- Cảnh báo: đơn hủy -->
-      <div class="bg-slate-800/90 border border-rose-500/40 rounded-2xl p-5 shadow-sm relative overflow-hidden">
-        <div class="absolute inset-0 bg-gradient-to-br from-amber-500/10 to-rose-500/10 pointer-events-none"></div>
-        <div class="relative flex items-center justify-between">
-          <p class="text-xs font-medium uppercase tracking-wider text-rose-300">Cảnh báo: Đơn hủy</p>
-          <span class="p-2 rounded-lg bg-rose-500/20 text-rose-400">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" /></svg>
-          </span>
+      <!-- Đơn hoàn trả: chỉ tính các mã đã quét hoàn trong ngày đang chọn -->
+      <button id="returnCard" type="button" class="text-left bg-slate-800/90 border border-emerald-500/30 rounded-2xl p-5 shadow-sm relative overflow-hidden hover:border-emerald-400/60 hover:bg-slate-800 transition focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
+        <div class="flex items-center justify-between">
+          <p class="text-xs font-medium uppercase tracking-wider text-emerald-300">Đơn hoàn trả</p>
+          <span class="p-2 rounded-lg bg-emerald-500/15 text-emerald-300"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h11V4H3v6zm0 0v8h18v-8M8 14h8"/></svg></span>
         </div>
-        <p id="kpiCancel" class="relative mt-3 text-3xl font-bold text-rose-400 tabular-nums">0</p>
-        <p class="relative mt-2 text-xs font-medium text-rose-300">Vui lòng không bàn giao cho ĐVVC</p>
-      </div>
+        <p id="returnTotal" class="mt-3 text-3xl font-bold text-white tabular-nums">0</p>
+        <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+          <span class="text-orange-300">● Shopee: <b id="returnShopee">0</b></span>
+          <span class="text-pink-300">● TikTok: <b id="returnTiktok">0</b></span>
+          <span class="text-violet-300">● Web: <b id="returnWeb">0</b></span>
+        </div>
+        <p class="mt-3 text-xs text-slate-400">Bấm để xem mã đơn, sản phẩm và số lượng hoàn</p>
+      </button>
 
       <!-- Doanh thu -->
       <div class="bg-slate-800/90 border border-slate-700/80 rounded-2xl p-5 shadow-sm">
@@ -543,6 +545,16 @@
 
   <div id="itemPop" class="hidden absolute z-40 w-72 max-w-[calc(100vw-1.5rem)] rounded-xl border border-slate-600 bg-slate-800 shadow-2xl p-3 text-sm animate-fade-in"></div>
 
+  <div id="returnModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm p-3 sm:p-6 items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="returnModalTitle">
+    <div class="w-full max-w-4xl max-h-[88vh] overflow-hidden rounded-2xl border border-slate-600 bg-slate-800 shadow-2xl flex flex-col">
+      <div class="flex items-center justify-between gap-3 px-4 sm:px-5 py-4 border-b border-slate-700">
+        <div><h2 id="returnModalTitle" class="font-semibold text-white">Đơn hoàn trả</h2><p id="returnModalSubtitle" class="text-xs text-slate-400 mt-1"></p></div>
+        <button id="closeReturnModal" type="button" class="rounded-lg px-3 py-2 text-slate-300 hover:bg-slate-700" aria-label="Đóng">✕</button>
+      </div>
+      <div id="returnModalBody" class="overflow-auto p-4 sm:p-5 space-y-3"></div>
+    </div>
+  </div>
+
   <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-sm text-white shadow-2xl flex items-center gap-2 animate-fade-in">
     <span id="toastDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
     <span id="toastMsg"></span>
@@ -559,6 +571,7 @@
 
     let allOrders = [];
     let sourceWarnings = [];
+    let returnData = { date: '', counts: { Shopee: 0, TikTok: 0, Web: 0 }, orders: [] };
     let filterPlatform = 'ALL';
     let filterStatus = 'ALL';   // ALL | HAS | NONE | CANCEL
     let searchQuery = '';
@@ -816,6 +829,7 @@
           $('dayPicker').value = selectedDay;
         }
         allOrders = buildOrders(data.rows || []);
+        returnData = data.returns || { date: selectedDay, counts: { Shopee: 0, TikTok: 0, Web: 0 }, orders: [] };
         sourceWarnings = Array.isArray(data.sourceWarnings) ? data.sourceWarnings : [];
         if (data.today) renderToday(data.today);
         loadedOnce = true;
@@ -937,7 +951,9 @@
       const tiktokCount = filtered.filter(r => r.platform === 'TIKTOK').length;
       const hasCount = filtered.filter(isPicked).length;
       const noneCount = total - hasCount;
-      const cancelCount = filtered.filter(isCancel).length;
+      const returnOrders = (returnData.orders || []).filter(o => returnData.date === selectedDay || allDays);
+      const returnCounts = { Shopee: 0, TikTok: 0, Web: 0 };
+      returnOrders.forEach(o => { if (returnCounts[o.platform] !== undefined) returnCounts[o.platform]++; });
 
       // Doanh thu: Shopee (gồm hỏa tốc) và TikTok, không tính đơn hủy
       let revS = 0, revT = 0, revW = 0;
@@ -967,7 +983,10 @@
       $('kpiWeb').textContent = webCount;
       $('kpiHas').textContent = hasCount;
       $('kpiNone').textContent = noneCount;
-      $('kpiCancel').textContent = cancelCount;
+      $('returnTotal').textContent = returnOrders.length;
+      $('returnShopee').textContent = returnCounts.Shopee;
+      $('returnTiktok').textContent = returnCounts.TikTok;
+      $('returnWeb').textContent = returnCounts.Web;
       $('revTotal').textContent = fmtMoney(revTotal);
       $('revBarShopee').style.width = pS + '%';
       $('revBarTiktok').style.width = pT + '%';
@@ -1240,6 +1259,24 @@
       // Bấm ra ngoài hoặc nhấn Esc thì đóng ô sản phẩm
       document.addEventListener('click', e => { if (!e.target.closest('.order-pop') && !e.target.closest('#itemPop')) hidePop(); });
       document.addEventListener('keydown', e => { if (e.key === 'Escape') hidePop(); });
+
+      function openReturnModal() {
+        const orders = (returnData.orders || []).filter(o => returnData.date === selectedDay || allDays);
+        $('returnModalSubtitle').textContent = 'Ngày ' + (returnData.date || selectedDay) + ' · ' + orders.length + ' kiện hàng đã quét';
+        const esc = escapeHtml;
+        $('returnModalBody').innerHTML = orders.length ? orders.map(o => {
+          const color = o.platform === 'Shopee' ? 'text-orange-300' : o.platform === 'TikTok' ? 'text-pink-300' : 'text-violet-300';
+          const items = (o.items || []).map(it => `<tr class="border-t border-slate-700"><td class="py-2 pr-3 text-slate-100">${esc(it.sku || 'Chưa có SKU')}</td><td class="py-2 px-2 text-center tabular-nums">${esc(it.qty || '—')}</td><td class="py-2 px-2 text-slate-300">${esc(it.reason || '—')}</td><td class="py-2 pl-2 text-slate-300">${esc(it.status || '—')}</td></tr>`).join('');
+          return `<section class="rounded-xl border border-slate-700 bg-slate-900/50 p-3"><div class="flex flex-wrap items-center justify-between gap-2"><div><span class="text-xs font-semibold ${color}">${esc(o.platform.toUpperCase())}</span><p class="mt-1 text-sm text-white font-medium">Mã đơn vận chuyển: ${esc(o.tracking)}</p></div><span class="text-xs text-slate-400">Quét lúc ${esc(o.scannedAt)}</span></div>${items ? `<div class="overflow-x-auto mt-3"><table class="w-full min-w-[620px] text-xs text-left"><thead class="text-slate-400"><tr><th class="pb-2 pr-3">Sản phẩm / SKU</th><th class="pb-2 px-2 text-center">SL hoàn</th><th class="pb-2 px-2">Lý do</th><th class="pb-2 pl-2">Tình trạng hoàn</th></tr></thead><tbody>${items}</tbody></table></div>` : `<p class="mt-3 text-xs text-amber-300">Đã quét mã này nhưng chưa tìm thấy dòng chi tiết tương ứng trong sheet hoàn hàng.</p>`}</section>`;
+        }).join('') : '<div class="py-10 text-center text-sm text-slate-400">Không có đơn hoàn nào được quét trong ngày này.</div>';
+        $('returnModal').classList.remove('hidden');
+        $('returnModal').classList.add('flex');
+      }
+      function closeReturnModal() { $('returnModal').classList.add('hidden'); $('returnModal').classList.remove('flex'); }
+      $('returnCard').addEventListener('click', openReturnModal);
+      $('closeReturnModal').addEventListener('click', closeReturnModal);
+      $('returnModal').addEventListener('click', e => { if (e.target === $('returnModal')) closeReturnModal(); });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') closeReturnModal(); });
 
       $('btnRefresh').addEventListener('click', () => {
         load(true);
