@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VẬN CHUYỂN TMĐT</title>
+  <title>BÁO CÁO VẬN CHUYỂN TMĐT</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Cpath fill='white' d='M4 9h15v13H4zM20 13h5l3 4v5h-8z'/%3E%3Ccircle cx='10' cy='23' r='3' fill='white' stroke='%232563eb' stroke-width='1.5'/%3E%3Ccircle cx='23' cy='23' r='3' fill='white' stroke='%232563eb' stroke-width='1.5'/%3E%3C/svg%3E">
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -252,6 +252,29 @@
     }
   </style>
 
+
+  <style id="viewer-dark-gray">
+    :root { color-scheme: dark; --saas-bg:#24282B; --saas-panel:#30363A; --saas-border:#465057; --saas-text:#E6EBED; --saas-muted:#AAB4B9; --saas-accent:#78958A; }
+    html, body { background:#24282B !important; color:#E6EBED !important; font-size:16px !important; }
+    body { background:radial-gradient(ellipse at 10% -10%,rgba(120,149,138,.12),transparent 38%),linear-gradient(180deg,#292F33 0%,#202427 100%) !important; }
+    body > div:first-child { background:rgba(38,44,48,.96) !important; border-color:#465057 !important; color:#C5CFD2 !important; }
+    header h1 { color:#F0F3F4 !important; }
+    .bg-slate-950,.bg-slate-900,.bg-slate-900\/80,.bg-slate-900\/90 { background-color:#252B2F !important; }
+    .bg-slate-800,.bg-slate-800\/80,.bg-slate-800\/90 { background-color:#30373B !important; }
+    .bg-slate-700,.bg-slate-700\/50 { background-color:#3A4247 !important; }
+    .text-white { color:#EDF1F2 !important; }
+    .text-slate-100,.text-slate-200,.text-slate-300 { color:#DCE3E5 !important; }
+    .text-slate-400,.text-slate-500 { color:#AAB5BA !important; }
+    .border-slate-700,.border-slate-700\/80,.border-slate-600 { border-color:#4A555B !important; }
+    input,select,button { font-size:15px; }
+    .text-xs { font-size:14px !important; }
+    .text-sm { font-size:16px !important; }
+    table { font-size:15px !important; }
+    #settingsPanel,#btnSettings { display:none !important; }
+    #btnExportCsv { font-size:14px !important; }
+    .max-w-7xl { max-width:1500px !important; }
+  </style>
+
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans min-h-screen antialiased selection:bg-blue-500/20 selection:text-blue-900">
 
@@ -292,6 +315,13 @@
           </svg>
           Làm mới
         </button>
+        <button id="btnExportCsv" type="button"
+          class="mt-3 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 active:scale-[0.98] text-slate-200 text-sm font-medium transition">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+          </svg>
+          Xuất CSV đang lọc
+        </button>
         <button id="btnSettings" type="button" title="Cài đặt"
           class="inline-flex items-center justify-center p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-400 hover:text-slate-200 transition">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -306,7 +336,7 @@
 
     <!-- Cài đặt: kết nối và xuất CSV -->
     <section id="settingsPanel" class="hidden bg-slate-800/80 border border-slate-700/80 rounded-2xl p-4 space-y-3 animate-fade-in">
-      <p class="text-xs text-slate-400">Dùng cùng link <strong>/exec</strong> và mật khẩu với trang quét mã. Nếu bạn đã nhập ở trang quét (cùng địa chỉ github.io) thì trang này tự nhận.</p>
+      <p class="text-xs text-slate-400">Trang xem báo cáo nội bộ. Không có quyền chỉnh sửa dữ liệu.</p>
       <div class="flex flex-col md:flex-row gap-2.5">
         <input id="setUrl" type="text" placeholder="Link Apps Script (kết thúc bằng /exec)" autocomplete="off"
           class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 focus:border-blue-500 text-sm text-white placeholder-slate-500 outline-none" />
@@ -315,13 +345,6 @@
         <button id="btnSaveSettings" type="button" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium transition">Lưu và tải</button>
       </div>
       <div class="pt-1 border-t border-slate-700/80 flex flex-wrap gap-2.5">
-        <button id="btnExportCsv" type="button"
-          class="mt-3 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 active:scale-[0.98] text-slate-200 text-sm font-medium transition">
-          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-          </svg>
-          Xuất CSV đang lọc
-        </button>
         <button id="btnLogout" type="button" title="Xóa link và mật khẩu đã lưu trên máy này"
           class="mt-3 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 active:scale-[0.98] text-rose-300 text-sm font-medium transition">
           Đăng xuất
@@ -503,7 +526,11 @@
   <script>
     const $ = id => document.getElementById(id);
     const MAX_ROWS_SHOWN = 1000;
-    const REFRESH_MS = 30000;
+    const REFRESH_MS = 60000;
+    // Điền URL Web App Apps Script kết thúc bằng /exec sau khi triển khai.
+    const VIEWER_API_URL = 'https://script.google.com/macros/s/AKfycbxdaUoMuna8rejo7PcXnvCbQoeKvyA5lnMcXsue3PctJ5GfkFQswMI_RNWlTb0VP60Sbw/exec';
+    // Token được đọc từ phần sau dấu # trong link chia sẻ, không lưu vào localStorage.
+    const VIEWER_TOKEN = window.location.hash.slice(1).trim();
 
     let allOrders = [];
     let filterPlatform = 'ALL';
@@ -625,16 +652,19 @@
     // ---- Tổng hợp theo tháng ----
     const monthCache = {};
     async function loadMonth(ym, force) {
-      const url = lsGet('url').trim(), key = lsGet('key').trim();
-      if (!url || !key) { $('monthStatus').textContent = 'Chưa cài link và mật khẩu'; return; }
+      const url = VIEWER_API_URL.trim(), viewerToken = VIEWER_TOKEN;
+      if (!url || url.includes('PASTE_APPS_SCRIPT') || !viewerToken) {
+        $('monthStatus').textContent = 'Thiếu cấu hình link xem hoặc token.';
+        return;
+      }
       const ck = ym || 'now';
       const c = monthCache[ck];
       if (!force && c && Date.now() - c.t < 60000) { renderMonth(c.data); return; }
       $('monthStatus').textContent = 'Đang tải…';
       try {
-        const res = await fetch(url, { method: 'POST', body: JSON.stringify({ key: key, action: 'month', month: ym || '' }) });
+        const res = await fetch(url, { method: 'POST', body: JSON.stringify({ viewerToken: viewerToken, action: 'viewer_month', month: ym || '' }) });
         const data = await res.json();
-        if (!data.ok || !data.months) throw new Error(data.error || 'script chưa được cập nhật bản mới');
+        if (!data.ok || !data.months) throw new Error(data.error || 'Không thể tải thống kê tháng');
         monthCache[ck] = monthCache[data.month] = { t: Date.now(), data: data };
         renderMonth(data);
         $('monthStatus').textContent = '';
@@ -718,28 +748,14 @@
     // ---- Dữ liệu lần trước (lưu trên máy này) để hiện ngay khi mở trang ----
     const CACHE_KEY = 'doisoatCache';
     const clearCache = () => { try { localStorage.removeItem(CACHE_KEY); } catch (e) {} };
-    function saveCache(data) {
-      clearCache();
-      lsSet(CACHE_KEY, JSON.stringify({ at: Date.now(), data: data }));
-    }
-    function showCache() {
-      if (!lsGet('url') || !lsGet('key')) return;
-      try {
-        const c = JSON.parse(lsGet(CACHE_KEY));
-        allOrders = buildOrders(c.data.rows);
-        // số "hôm nay" chỉ dùng lại nếu được lưu đúng trong hôm nay
-        if (c.data.today && c.data.serverToday === todayYmd()) renderToday(c.data.today);
-        loadedOnce = true;
-        setStatus('Đang hiển thị dữ liệu lúc ' + new Date(c.at).toLocaleString('vi-VN') + ', đang tải mới…', 'busy');
-      } catch (e) { /* chưa có dữ liệu lưu */ }
-    }
+    function saveCache(data) { /* Không lưu dữ liệu đơn hàng trên máy người xem. */ }
+    function showCache() { /* Trang xem luôn tải dữ liệu mới từ máy chủ. */ }
 
     async function load(manual) {
-      const url = lsGet('url').trim();
-      const key = lsGet('key').trim();
-      if (!url || !key) {
-        $('settingsPanel').classList.remove('hidden');
-        setStatus('Chưa cài link và mật khẩu, bấm biểu tượng bánh răng để nhập', 'warn');
+      const url = VIEWER_API_URL.trim();
+      const viewerToken = VIEWER_TOKEN;
+      if (!url || url.includes('PASTE_APPS_SCRIPT') || !viewerToken) {
+        setStatus('Chưa cấu hình link Apps Script hoặc link xem thiếu mã truy cập.', 'warn');
         render();
         return;
       }
@@ -748,22 +764,30 @@
       $('refreshIcon').classList.add('spin');
       if (!loadedOnce) setStatus('Đang tải dữ liệu…', 'busy');
       try {
-        // Đang theo ngày hôm nay thì không gửi ngày, để server tự dùng ngày của nó
-        const res = await fetch(url, { method: 'POST', body: JSON.stringify({ key: key, action: 'list', date: (allDays || followToday) ? '' : selectedDay }) });
+        const res = await fetch(url, {
+          method: 'POST',
+          body: JSON.stringify({
+            viewerToken: viewerToken,
+            action: 'viewer_list',
+            date: (allDays || followToday) ? '' : selectedDay
+          })
+        });
         const data = await res.json();
         if (!data.ok || !Array.isArray(data.rows)) {
-          throw new Error(data.error || 'link /exec này không trả về dữ liệu, có thể là script cũ hoặc sai link, hãy kiểm tra lại ở Cài đặt');
+          throw new Error(data.error || 'Không thể tải dữ liệu. Hãy kiểm tra link hoặc quyền xem.');
         }
         if (data.serverToday) serverToday = data.serverToday;
-        if (followToday && !allDays && serverToday) { selectedDay = serverToday; $('dayPicker').value = selectedDay; }
+        if (followToday && !allDays && serverToday) {
+          selectedDay = serverToday;
+          $('dayPicker').value = selectedDay;
+        }
         allOrders = buildOrders(data.rows || []);
-        if (followToday) saveCache(data);
         if (data.today) renderToday(data.today);
         loadedOnce = true;
         setStatus('Đã cập nhật lúc ' + new Date().toLocaleTimeString('vi-VN'), 'ok');
         if (manual) showToast('Đã làm mới dữ liệu.');
       } catch (e) {
-        setStatus('Không tải được dữ liệu (' + e.message + ')' + (loadedOnce ? ', đang hiển thị dữ liệu lần trước' : ''), 'err');
+        setStatus('Không tải được dữ liệu (' + e.message + ')', 'err');
         if (manual) showToast('Không tải được dữ liệu.', 'error');
       } finally {
         loading = false;
@@ -972,12 +996,11 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      $('setUrl').value = lsGet('url');
-      $('setKey').value = lsGet('key');
+      $('settingsPanel').classList.add('hidden');
+      $('btnSettings').classList.add('hidden');
       $('dayPicker').value = selectedDay;
       updateDayControls();
       updateFilterButtons();
-      showCache();
       render();
       load(false);
 
@@ -1051,28 +1074,6 @@
       $('monthSection').addEventListener('toggle', () => { if ($('monthSection').open) loadMonth($('monthSelect').value || '', false); });
       $('monthSelect').addEventListener('change', () => loadMonth($('monthSelect').value, false));
       $('btnExportCsv').addEventListener('click', exportFilteredCsv);
-      $('btnLogout').addEventListener('click', () => {
-        if (!confirm('Đăng xuất sẽ xóa link và mật khẩu đã lưu trên máy này (trang quét mã trên máy này cũng cần nhập lại). Tiếp tục?')) return;
-        try { localStorage.removeItem('url'); localStorage.removeItem('key'); } catch (e) {}
-        clearCache();
-        $('setUrl').value = ''; $('setKey').value = '';
-        allOrders = []; loadedOnce = false;
-        Object.keys(monthCache).forEach(k => delete monthCache[k]);
-        $('monthBody').innerHTML = '';
-        ['goTotal', 'backTotal'].forEach(id => $(id).textContent = '—');
-        ['goDetail', 'backDetail'].forEach(id => $(id).textContent = '');
-        render();
-        setStatus('Đã đăng xuất. Nhập link và mật khẩu để xem lại dữ liệu', 'warn');
-        $('settingsPanel').classList.remove('hidden');
-      });
-      $('btnSettings').addEventListener('click', () => $('settingsPanel').classList.toggle('hidden'));
-      $('btnSaveSettings').addEventListener('click', () => {
-        if (lsGet('url') !== $('setUrl').value.trim()) clearCache();
-        lsSet('url', $('setUrl').value.trim());
-        lsSet('key', $('setKey').value.trim());
-        $('settingsPanel').classList.add('hidden');
-        load(true);
-      });
 
       setInterval(() => { if (!document.hidden) load(false); }, REFRESH_MS);
       document.addEventListener('visibilitychange', () => { if (!document.hidden) load(false); });
