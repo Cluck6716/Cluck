@@ -1122,7 +1122,7 @@
 
       const orderAoa = [[
         'Sàn', 'Mã đơn', 'Mã vận đơn', 'Đơn vị lấy hàng / Thời gian scan',
-        'Trạng thái', 'Sản phẩm và số lượng', 'Số tiền'
+        'Trạng thái', 'SKU / Sản phẩm', 'Số lượng', 'Thành tiền'
       ]];
       const detailAoa = [[
         'Sàn', 'Mã đơn', 'Mã vận đơn', 'Trạng thái', 'SKU / Sản phẩm', 'Số lượng'
@@ -1134,18 +1134,28 @@
         const tracking = String(r.tracking || '');
         const status = String(r.status || 'Chưa có trạng thái');
         const items = getItems(r);
+        const orderAmount = r.amount === null || r.amount === undefined ? '' : Number(r.amount);
 
-        orderAoa.push([
-          platform, orderId, tracking, String(r.carrierScan || ''),
-          status, itemText(r), r.amount === null || r.amount === undefined ? '' : Number(r.amount)
-        ]);
-
+        // Mỗi SKU là một dòng riêng. Tổng tiền đơn chỉ ghi ở dòng SKU đầu tiên
+        // để khi cộng cột tiền không bị nhân đôi với đơn có nhiều sản phẩm.
         if (!items.length) {
+          orderAoa.push([
+            platform, orderId, tracking, String(r.carrierScan || ''),
+            status, '', '', orderAmount
+          ]);
           detailAoa.push([platform, orderId, tracking, status, '', '']);
         } else {
-          for (const it of items) {
-            detailAoa.push([platform, orderId, tracking, status, String(it[0]), Number(it[1]) || 0]);
-          }
+          items.forEach((it, index) => {
+            const sku = String(it[0]).trim();
+            const qty = Number(it[1]) || 0;
+            const itemAmount = it[2] === null || it[2] === undefined || it[2] === ''
+              ? '' : Number(it[2]);
+            orderAoa.push([
+              platform, orderId, tracking, String(r.carrierScan || ''),
+              status, sku, qty, itemAmount
+            ]);
+            detailAoa.push([platform, orderId, tracking, status, sku, qty]);
+          });
         }
       }
 
@@ -1182,9 +1192,9 @@
       const wsReturns = XLSX.utils.aoa_to_sheet(returnAoa);
       wsOrders['!cols'] = [
         { wch: 18 }, { wch: 25 }, { wch: 25 }, { wch: 36 },
-        { wch: 25 }, { wch: 48 }, { wch: 18 }
+        { wch: 25 }, { wch: 38 }, { wch: 12 }, { wch: 18 }
       ];
-      wsOrders['!rows'] = orderAoa.map((_, i) => ({ hpt: i === 0 ? 24 : 42 }));
+      wsOrders['!rows'] = orderAoa.map((_, i) => ({ hpt: i === 0 ? 24 : 24 }));
       wsDetails['!cols'] = [
         { wch: 18 }, { wch: 25 }, { wch: 25 }, { wch: 25 }, { wch: 38 }, { wch: 12 }
       ];
