@@ -1132,9 +1132,37 @@
         }
       }
 
+      // Sheet hàng hoàn: lấy đúng dữ liệu đã quét trong ngày đang xem.
+      // Mỗi SKU là một dòng để giữ đủ sản phẩm của cùng một kiện hoàn.
+      const returnAoa = [[
+        'Sàn', 'Mã vận đơn hoàn', 'Thời gian quét', 'SKU / Sản phẩm',
+        'Số lượng hoàn', 'Lý do hoàn', 'Tình trạng hoàn'
+      ]];
+      const returnOrders = (returnData && Array.isArray(returnData.orders))
+        ? returnData.orders.filter(o => allDays || returnData.date === selectedDay)
+        : [];
+      for (const o of returnOrders) {
+        const platform = platformName(o.platform);
+        const tracking = String(o.tracking || '');
+        const scannedAt = String(o.scannedAt || '');
+        const items = Array.isArray(o.items) ? o.items : [];
+        if (!items.length) {
+          returnAoa.push([platform, tracking, scannedAt, '', '', '', '']);
+        } else {
+          for (const it of items) {
+            returnAoa.push([
+              platform, tracking, scannedAt, String(it.sku || ''),
+              it.qty === null || it.qty === undefined ? '' : Number(it.qty),
+              String(it.reason || ''), String(it.status || '')
+            ]);
+          }
+        }
+      }
+
       const wb = XLSX.utils.book_new();
       const wsOrders = XLSX.utils.aoa_to_sheet(orderAoa);
       const wsDetails = XLSX.utils.aoa_to_sheet(detailAoa);
+      const wsReturns = XLSX.utils.aoa_to_sheet(returnAoa);
       wsOrders['!cols'] = [
         { wch: 18 }, { wch: 25 }, { wch: 25 }, { wch: 36 },
         { wch: 25 }, { wch: 48 }, { wch: 18 }
@@ -1156,11 +1184,26 @@
         }
       }
 
+      wsReturns['!cols'] = [
+        { wch: 18 }, { wch: 25 }, { wch: 22 }, { wch: 38 },
+        { wch: 14 }, { wch: 42 }, { wch: 34 }
+      ];
+      if (wsReturns['!ref']) {
+        wsReturns['!autofilter'] = { ref: wsReturns['!ref'] };
+        const returnRange = XLSX.utils.decode_range(wsReturns['!ref']);
+        for (let rr = 1; rr <= returnRange.e.r; rr++) {
+          const trackingCell = XLSX.utils.encode_cell({ r: rr, c: 1 });
+          if (wsReturns[trackingCell]) wsReturns[trackingCell].t = 's';
+        }
+      }
+
       XLSX.utils.book_append_sheet(wb, wsOrders, 'Danh sách đơn');
       XLSX.utils.book_append_sheet(wb, wsDetails, 'Chi tiết sản phẩm');
-      const datePart = (allDays || followToday) ? 'Tat-ca-ngay' : selectedDay;
+      XLSX.utils.book_append_sheet(wb, wsReturns, 'HangHoan');
+      const datePart = allDays ? 'Tat-ca-ngay' : selectedDay;
       XLSX.writeFile(wb, `VAN_CHUYEN_TMDT_${datePart}.xlsx`);
-      showToast('Đã xuất ' + rows.length + ' đơn và chi tiết sản phẩm ra Excel.');
+      showToast('Đã xuất ' + rows.length + ' đơn đi, ' + Math.max(0, detailAoa.length - 1) +
+        ' dòng chi tiết sản phẩm và ' + Math.max(0, returnAoa.length - 1) + ' dòng hàng hoàn.');
     }
 
     document.addEventListener('DOMContentLoaded', () => {
