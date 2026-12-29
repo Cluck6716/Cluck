@@ -305,13 +305,28 @@
 
       <div class="flex flex-wrap items-center gap-2.5">
         <div class="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-xl p-1">
+          <label for="periodSelect" class="pl-2 text-xs text-slate-400">Khoảng thời gian</label>
+          <select id="periodSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white outline-none focus:border-blue-500 [color-scheme:dark]">
+            <option value="today">Hôm nay</option>
+            <option value="yesterday">Hôm qua</option>
+            <option value="last7">7 ngày qua</option>
+            <option value="last28">28 ngày qua</option>
+            <option value="week">Tuần hiện tại</option>
+            <option value="month">Tháng hiện tại</option>
+            <option value="day">Ngày cụ thể…</option>
+            <option value="custom">Tùy chỉnh khoảng ngày…</option>
+            <option value="all">Tất cả ngày</option>
+          </select>
+        </div>
+        <div id="singleDayWrap" class="hidden items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-xl p-1">
           <label for="dayPicker" class="pl-2 text-xs text-slate-400">Ngày</label>
           <input id="dayPicker" type="date" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-sm text-white outline-none focus:border-blue-500 [color-scheme:dark]" />
-          <button id="btnAllDays" type="button">Tất cả ngày</button>
         </div>
-        <div class="flex items-center gap-1 bg-slate-800 border border-slate-700 rounded-xl p-1" aria-label="Lọc nhanh theo ngày">
-          <button id="quickToday" type="button" class="px-2.5 py-1.5 rounded-lg text-xs text-slate-300 hover:bg-slate-700">Hôm nay</button>
-          <button id="quickYesterday" type="button" class="px-2.5 py-1.5 rounded-lg text-xs text-slate-300 hover:bg-slate-700">Hôm qua</button>
+        <div id="customRangeWrap" class="hidden items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-xl p-1">
+          <label for="rangeStart" class="pl-2 text-xs text-slate-400">Từ</label>
+          <input id="rangeStart" type="date" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-sm text-white outline-none focus:border-blue-500 [color-scheme:dark]" />
+          <label for="rangeEnd" class="text-xs text-slate-400">Đến</label>
+          <input id="rangeEnd" type="date" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-sm text-white outline-none focus:border-blue-500 [color-scheme:dark]" />
         </div>
         <button id="btnRefresh" type="button"
           class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white text-sm font-medium transition shadow-lg shadow-blue-900/30">
@@ -626,9 +641,57 @@
     let serverToday = '';   // ngày hôm nay do server trả về (theo múi giờ của Google Sheets)
     const todayYmd = () => serverToday || new Date().toLocaleDateString('sv');
     let selectedDay = todayYmd();
-    let allDays = false;
+    let periodMode = 'today'; // today | yesterday | last7 | last28 | week | month | day | custom | all
+    let rangeStart = '';
+    let rangeEnd = '';
+    let allDays = true; // các chế độ ngoài "Ngày cụ thể" cần tải toàn bộ để lọc ở giao diện
     let onlyUndated = false;  // đang xem riêng các đơn chưa rõ ngày
-    let followToday = true;   // chưa chọn ngày khác thì tự theo ngày hôm nay (kể cả khi qua nửa đêm)
+    let followToday = true;   // chế độ Hôm nay tự cập nhật theo ngày máy chủ
+
+    function shiftYmd(ymd, offset) {
+      const d = new Date(String(ymd) + 'T12:00:00');
+      d.setDate(d.getDate() + offset);
+      return d.toLocaleDateString('sv');
+    }
+    function getPeriodBounds() {
+      const today = todayYmd();
+      if (periodMode === 'today') return [today, today];
+      if (periodMode === 'yesterday') { const y = shiftYmd(today, -1); return [y, y]; }
+      if (periodMode === 'last7') return [shiftYmd(today, -6), today];
+      if (periodMode === 'last28') return [shiftYmd(today, -27), today];
+      if (periodMode === 'week') {
+        const d = new Date(today + 'T12:00:00');
+        const mondayOffset = (d.getDay() + 6) % 7;
+        return [shiftYmd(today, -mondayOffset), shiftYmd(today, 6 - mondayOffset)];
+      }
+      if (periodMode === 'month') return [today.slice(0, 7) + '-01', today];
+      if (periodMode === 'day') return [selectedDay, selectedDay];
+      if (periodMode === 'custom') return [rangeStart, rangeEnd];
+      return ['', ''];
+    }
+    function isDateIncluded(day) {
+      if (onlyUndated) return !day;
+      if (periodMode === 'all') return true;
+      if (!day) return false;
+      const [start, end] = getPeriodBounds();
+      return !!start && !!end && day >= start && day <= end;
+    }
+    function getPeriodLabel() {
+      const labels = { today: 'Hôm nay', yesterday: 'Hôm qua', last7: '7 ngày qua', last28: '28 ngày qua', week: 'Tuần hiện tại', month: 'Tháng hiện tại', all: 'Tất cả ngày' };
+      if (periodMode === 'day') return 'Ngày ' + selectedDay;
+      if (periodMode === 'custom') return 'Từ ' + rangeStart + ' đến ' + rangeEnd;
+      return labels[periodMode] || 'Hôm nay';
+    }
+    function syncPeriodControls() {
+      $('periodSelect').value = periodMode;
+      $('singleDayWrap').classList.toggle('hidden', periodMode !== 'day');
+      $('singleDayWrap').classList.toggle('flex', periodMode === 'day');
+      $('customRangeWrap').classList.toggle('hidden', periodMode !== 'custom');
+      $('customRangeWrap').classList.toggle('flex', periodMode === 'custom');
+      $('dayPicker').value = selectedDay;
+      $('rangeStart').value = rangeStart;
+      $('rangeEnd').value = rangeEnd;
+    }
 
     const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
     const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -657,7 +720,7 @@
       return allOrders.filter(row => {
         if (filterPlatform !== 'ALL' && row.platform !== filterPlatform) return false;
         if (onlyUndated) { if (row.day || isCancel(row)) return false; }
-        else if (!allDays && row.day !== selectedDay) return false;
+        else if (!isDateIncluded(row.day)) return false;
         if (filterStatus === 'HAS' && !isPicked(row)) return false;
         if (filterStatus === 'NONE' && isPicked(row)) return false;
         if (filterStatus === 'CANCEL' && !isCancel(row)) return false;
@@ -867,7 +930,7 @@
           body: JSON.stringify({
             viewerToken: viewerToken,
             action: 'viewer_list',
-            date: allDays ? '' : selectedDay
+            date: periodMode === 'day' ? selectedDay : ''
           })
         });
         const data = await res.json();
@@ -875,7 +938,7 @@
           throw new Error(data.error || 'Không thể tải dữ liệu. Hãy kiểm tra link hoặc quyền xem.');
         }
         if (data.serverToday) serverToday = data.serverToday;
-        if (followToday && !allDays && serverToday) {
+        if (followToday && periodMode === 'today' && serverToday) {
           selectedDay = serverToday;
           $('dayPicker').value = selectedDay;
         }
@@ -935,7 +998,7 @@
       const qualityOrders = allOrders.filter(r => {
         if (onlyUndated) {
           if (r.day || isCancel(r)) return false;
-        } else if (!allDays && r.day !== selectedDay) {
+        } else if (!isDateIncluded(r.day)) {
           return false;
         }
         if (filterPlatform !== 'ALL' && r.platform !== filterPlatform) return false;
@@ -1006,7 +1069,7 @@
     function render() {
       const unknownDay = allOrders.filter(r => !r.day && !isCancel(r)).length;
       if (unknownDay === 0) onlyUndated = false;
-      if (unknownDay > 0 && (onlyUndated || !allDays)) {
+      if (unknownDay > 0 && (onlyUndated || periodMode !== 'all')) {
         $('dayHint').textContent = onlyUndated
           ? 'Đang xem ' + unknownDay + ' đơn chưa rõ ngày. Bấm vào đây để quay lại.'
           : 'Có ' + unknownDay + ' đơn chưa rõ ngày. Bấm vào đây để xem.';
@@ -1022,7 +1085,7 @@
       const tiktokCount = filtered.filter(r => r.platform === 'TIKTOK').length;
       const hasCount = filtered.filter(isPicked).length;
       const noneCount = total - hasCount;
-      const returnOrders = (returnData.orders || []).filter(o => returnData.date === selectedDay || allDays);
+      const returnOrders = (returnData.orders || []).filter(o => isDateIncluded(o.scannedDate || (returnData.date !== 'ALL' ? returnData.date : '')));
       const returnCounts = { Shopee: 0, TikTok: 0, Web: 0 };
       let returnQtyTotal = 0;
       returnOrders.forEach(o => {
@@ -1160,9 +1223,8 @@
     }
 
     function updateDayControls() {
-      $('btnAllDays').className = 'px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ' +
-        (allDays ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-slate-200');
-      $('dayPicker').classList.toggle('opacity-50', allDays);
+      allDays = periodMode !== 'day';
+      syncPeriodControls();
     }
 
     function updateFilterButtons() {
@@ -1179,7 +1241,7 @@
       const rows = getFilteredOrders();
       if (!rows.length) { showToast('Không có dữ liệu để xuất Excel.', 'warn'); return; }
       if (!window.XLSX) { showToast('Chưa tải được thư viện Excel. Hãy kiểm tra kết nối mạng rồi tải lại trang.', 'error'); return; }
-      const dayLabel = allDays ? 'Tất cả ngày' : selectedDay;
+      const dayLabel = getPeriodLabel();
       const platformLabel = ({ ALL: 'Tất cả sàn', SHOPEE: 'Shopee', HOATOC: 'Shopee hỏa tốc', TIKTOK: 'TikTok', WEB: 'Web' })[filterPlatform] || filterPlatform;
       const statusLabel = ({ ALL: 'Tất cả trạng thái', HAS: 'Đã lấy hàng', NONE: 'Chưa lấy hàng', CANCEL: 'Đơn hủy' })[filterStatus] || filterStatus;
       const confirmText = 'Xác nhận xuất Excel?\n\nNgày: ' + dayLabel + '\nSàn: ' + platformLabel + '\nTrạng thái: ' + statusLabel + '\nTừ khóa: ' + (searchQuery.trim() || 'Không') + '\nSố đơn: ' + rows.length + '\n\nFile sẽ chứa danh sách đơn, chi tiết SKU và hàng hoàn tương ứng.';
@@ -1237,7 +1299,7 @@
         'Số lượng hoàn', 'Lý do hoàn', 'Tình trạng hoàn'
       ]];
       const returnOrders = (returnData && Array.isArray(returnData.orders))
-        ? returnData.orders.filter(o => allDays || returnData.date === selectedDay)
+        ? returnData.orders.filter(o => isDateIncluded(o.scannedDate || (returnData.date !== 'ALL' ? returnData.date : '')))
         : [];
       for (const o of returnOrders) {
         const platform = platformName(o.platform);
@@ -1298,7 +1360,7 @@
       XLSX.utils.book_append_sheet(wb, wsOrders, 'Danh sách đơn');
       XLSX.utils.book_append_sheet(wb, wsDetails, 'Chi tiết sản phẩm');
       XLSX.utils.book_append_sheet(wb, wsReturns, 'HangHoan');
-      const datePart = allDays ? 'Tat-ca-ngay' : selectedDay;
+      const datePart = periodMode === 'all' ? 'Tat-ca-ngay' : periodMode === 'day' ? selectedDay : periodMode === 'custom' ? (rangeStart + '_den_' + rangeEnd) : periodMode;
       XLSX.writeFile(wb, `VAN_CHUYEN_TMDT_${datePart}.xlsx`);
       showToast('Đã xuất ' + rows.length + ' đơn đi, ' + Math.max(0, detailAoa.length - 1) +
         ' dòng chi tiết sản phẩm và ' + Math.max(0, returnAoa.length - 1) + ' dòng hàng hoàn.');
@@ -1307,47 +1369,59 @@
     document.addEventListener('DOMContentLoaded', () => {
       $('settingsPanel').classList.add('hidden');
       $('btnSettings').classList.add('hidden');
-      $('dayPicker').value = selectedDay;
+      selectedDay = todayYmd();
+      periodMode = 'today';
       updateDayControls();
       updateFilterButtons();
       render();
       load(false);
 
+      const applyPeriod = mode => {
+        periodMode = mode;
+        onlyUndated = false;
+        allDays = mode !== 'day';
+        followToday = mode === 'today';
+        if (mode === 'day' && !selectedDay) selectedDay = todayYmd();
+        if (mode === 'custom') {
+          const today = todayYmd();
+          if (!rangeEnd) rangeEnd = today;
+          if (!rangeStart) rangeStart = shiftYmd(rangeEnd, -6);
+          if (rangeStart > rangeEnd) { showToast('Ngày bắt đầu không thể sau ngày kết thúc.', 'warn'); return; }
+        }
+        updateDayControls();
+        render();
+        load(false);
+      };
+      $('periodSelect').addEventListener('change', e => applyPeriod(e.target.value));
       $('dayPicker').addEventListener('change', e => {
         if (!e.target.value) return;
         selectedDay = e.target.value;
+        periodMode = 'day';
         onlyUndated = false;
-        allDays = false;
         followToday = selectedDay === todayYmd();
         updateDayControls();
         render();
         load(false);
       });
-      $('btnAllDays').addEventListener('click', () => {
-        allDays = !allDays;
+      const applyCustomRange = () => {
+        rangeStart = $('rangeStart').value;
+        rangeEnd = $('rangeEnd').value;
+        if (!rangeStart || !rangeEnd) return;
+        if (rangeStart > rangeEnd) { showToast('Ngày bắt đầu không thể sau ngày kết thúc.', 'warn'); return; }
+        periodMode = 'custom';
+        allDays = true;
         onlyUndated = false;
-        if (!allDays) { selectedDay = $('dayPicker').value || todayYmd(); followToday = selectedDay === todayYmd(); }
-        updateDayControls();
-        render();
-        load(false);
-      });
-      const applyQuickDay = offset => {
-        const d = new Date(todayYmd() + 'T12:00:00');
-        d.setDate(d.getDate() + offset);
-        selectedDay = d.toLocaleDateString('sv');
-        $('dayPicker').value = selectedDay;
-        allDays = false;
-        onlyUndated = false;
-        followToday = offset === 0;
+        followToday = false;
         updateDayControls();
         render();
         load(false);
       };
-      $('quickToday').addEventListener('click', () => applyQuickDay(0));
-      $('quickYesterday').addEventListener('click', () => applyQuickDay(-1));
+      $('rangeStart').addEventListener('change', applyCustomRange);
+      $('rangeEnd').addEventListener('change', applyCustomRange);
 
       const toggleUndated = () => {
         onlyUndated = !onlyUndated;
+        if (onlyUndated) { periodMode = 'all'; updateDayControls(); }
         // bỏ các bộ lọc khác để đơn không bị che mất
         filterPlatform = 'ALL'; filterStatus = 'ALL';
         searchQuery = ''; $('searchInput').value = ''; $('btnClearSearch').classList.add('hidden');
@@ -1359,6 +1433,8 @@
         $('btnClearSearch').classList.toggle('hidden', !searchQuery);
         onlyUndated = false;
         allDays = true;
+        periodMode = 'all';
+        updateDayControls();
         filterPlatform = 'ALL';
         filterStatus = 'ALL';
         updateDayControls();
@@ -1443,8 +1519,8 @@
       $('inTransitModal').addEventListener('click', e => { if (e.target === $('inTransitModal')) closeInTransitModal(); });
 
       function openReturnModal() {
-        const orders = (returnData.orders || []).filter(o => returnData.date === selectedDay || allDays);
-        $('returnModalSubtitle').textContent = 'Ngày ' + (returnData.date || selectedDay) + ' · ' + orders.length + ' kiện hàng đã quét';
+        const orders = (returnData.orders || []).filter(o => isDateIncluded(o.scannedDate || (returnData.date !== 'ALL' ? returnData.date : '')));
+        $('returnModalSubtitle').textContent = getPeriodLabel() + ' · ' + orders.length + ' kiện hàng đã quét';
         const esc = escapeHtml;
         $('returnModalBody').innerHTML = orders.length ? orders.map(o => {
           const color = o.platform === 'Shopee' ? 'text-orange-300' : o.platform === 'TikTok' ? 'text-pink-300' : 'text-violet-300';
