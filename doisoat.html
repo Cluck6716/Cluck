@@ -309,6 +309,10 @@
           <input id="dayPicker" type="date" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-sm text-white outline-none focus:border-blue-500 [color-scheme:dark]" />
           <button id="btnAllDays" type="button">Tất cả ngày</button>
         </div>
+        <div class="flex items-center gap-1 bg-slate-800 border border-slate-700 rounded-xl p-1" aria-label="Lọc nhanh theo ngày">
+          <button id="quickToday" type="button" class="px-2.5 py-1.5 rounded-lg text-xs text-slate-300 hover:bg-slate-700">Hôm nay</button>
+          <button id="quickYesterday" type="button" class="px-2.5 py-1.5 rounded-lg text-xs text-slate-300 hover:bg-slate-700">Hôm qua</button>
+        </div>
         <button id="btnRefresh" type="button"
           class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white text-sm font-medium transition shadow-lg shadow-blue-900/30">
           <svg id="refreshIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -441,7 +445,11 @@
           <span class="text-pink-300">● TikTok: <b id="returnTiktok">0</b></span>
           <span class="text-violet-300">● Web: <b id="returnWeb">0</b></span>
         </div>
-        <p class="mt-3 text-xs text-slate-400">Bấm để xem mã đơn, sản phẩm và số lượng hoàn</p>
+        <div class="mt-3 pt-2 border-t border-slate-700/70 flex items-center justify-between gap-2 text-xs">
+          <span class="text-slate-400">Tổng sản phẩm hoàn</span>
+          <strong id="returnQtyTotal" class="text-emerald-300 tabular-nums">0</strong>
+        </div>
+        <p class="mt-2 text-xs text-slate-400">Bấm để xem mã đơn, SKU và số lượng hoàn</p>
       </button>
 
       <!-- Đơn đang hoàn về: lấy từ danh sách theo dõi hàng hoàn -->
@@ -498,6 +506,18 @@
           <span class="block text-xs text-slate-400">Không tìm thấy mã đơn trong nguồn</span>
           <strong id="qualityUnmatchedCount" class="block mt-1 text-2xl text-white tabular-nums">0</strong>
           <span class="block text-xs text-slate-500 mt-1">Có mã vận đơn nhưng chưa đối chiếu được đơn gốc</span>
+        </button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+        <button id="qualityUndatedBtn" type="button" class="text-left bg-slate-900/60 border border-amber-500/20 rounded-xl p-3 hover:bg-slate-700/50 transition">
+          <span class="block text-xs text-slate-400">Đơn chưa rõ ngày</span>
+          <strong id="qualityUndatedCount" class="block mt-1 text-2xl text-amber-300 tabular-nums">0</strong>
+          <span class="block text-xs text-slate-500 mt-1">Bấm để xem các đơn thiếu ngày quét</span>
+        </button>
+        <button id="qualityOverdueBtn" type="button" class="text-left bg-slate-900/60 border border-rose-500/20 rounded-xl p-3 hover:bg-slate-700/50 transition">
+          <span class="block text-xs text-slate-400">Đơn hoàn quá hạn</span>
+          <strong id="qualityOverdueCount" class="block mt-1 text-2xl text-rose-300 tabular-nums">0</strong>
+          <span class="block text-xs text-slate-500 mt-1">Bấm để xem danh sách đang hoàn về</span>
         </button>
       </div>
       <div id="qualityDetails" class="hidden border-t border-slate-700 pt-3 space-y-2"></div>
@@ -945,8 +965,15 @@
       const q = getDataQuality();
       $('qualityDuplicateCount').textContent = q.duplicates.length;
       $('qualityUnmatchedCount').textContent = q.unmatched.length;
-      const total = q.duplicates.length + q.unmatched.length;
-      $('qualityState').textContent = total ? 'Cần kiểm tra' : 'Không phát hiện lỗi';
+      const undated = allOrders.filter(r => !r.day && !isCancel(r)).length;
+      const overdueOrders = (inTransitData.orders || []).filter(o => (o.items || []).some(it => {
+        const n = Number(String(it.overdue || '').replace(',', '.'));
+        return Number.isFinite(n) && n > 0;
+      })).length;
+      $('qualityUndatedCount').textContent = undated;
+      $('qualityOverdueCount').textContent = overdueOrders;
+      const total = q.duplicates.length + q.unmatched.length + undated + overdueOrders;
+      $('qualityState').textContent = total ? 'Có ' + total + ' mục cần kiểm tra' : 'Không phát hiện lỗi';
       $('qualityState').className = 'text-xs rounded-full px-2.5 py-1 border ' +
         (total ? 'border-amber-500/30 bg-amber-500/10 text-amber-300' : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300');
 
@@ -997,7 +1024,14 @@
       const noneCount = total - hasCount;
       const returnOrders = (returnData.orders || []).filter(o => returnData.date === selectedDay || allDays);
       const returnCounts = { Shopee: 0, TikTok: 0, Web: 0 };
-      returnOrders.forEach(o => { if (returnCounts[o.platform] !== undefined) returnCounts[o.platform]++; });
+      let returnQtyTotal = 0;
+      returnOrders.forEach(o => {
+        if (returnCounts[o.platform] !== undefined) returnCounts[o.platform]++;
+        (o.items || []).forEach(it => {
+          const n = Number(String(it.qty == null ? '' : it.qty).replace(',', '.'));
+          if (Number.isFinite(n)) returnQtyTotal += n;
+        });
+      });
 
       // Doanh thu: Shopee (gồm hỏa tốc) và TikTok, không tính đơn hủy
       let revS = 0, revT = 0, revW = 0;
@@ -1031,6 +1065,7 @@
       $('returnShopee').textContent = returnCounts.Shopee;
       $('returnTiktok').textContent = returnCounts.TikTok;
       $('returnWeb').textContent = returnCounts.Web;
+      $('returnQtyTotal').textContent = returnQtyTotal.toLocaleString('vi-VN') + ' sản phẩm';
       $('inTransitTotal').textContent = inTransitData.total || 0;
       $('inTransitShopee').textContent = (inTransitData.counts || {}).Shopee || 0;
       $('inTransitTiktok').textContent = (inTransitData.counts || {}).TikTok || 0;
@@ -1144,6 +1179,11 @@
       const rows = getFilteredOrders();
       if (!rows.length) { showToast('Không có dữ liệu để xuất Excel.', 'warn'); return; }
       if (!window.XLSX) { showToast('Chưa tải được thư viện Excel. Hãy kiểm tra kết nối mạng rồi tải lại trang.', 'error'); return; }
+      const dayLabel = allDays ? 'Tất cả ngày' : selectedDay;
+      const platformLabel = ({ ALL: 'Tất cả sàn', SHOPEE: 'Shopee', HOATOC: 'Shopee hỏa tốc', TIKTOK: 'TikTok', WEB: 'Web' })[filterPlatform] || filterPlatform;
+      const statusLabel = ({ ALL: 'Tất cả trạng thái', HAS: 'Đã lấy hàng', NONE: 'Chưa lấy hàng', CANCEL: 'Đơn hủy' })[filterStatus] || filterStatus;
+      const confirmText = 'Xác nhận xuất Excel?\n\nNgày: ' + dayLabel + '\nSàn: ' + platformLabel + '\nTrạng thái: ' + statusLabel + '\nTừ khóa: ' + (searchQuery.trim() || 'Không') + '\nSố đơn: ' + rows.length + '\n\nFile sẽ chứa danh sách đơn, chi tiết SKU và hàng hoàn tương ứng.';
+      if (!window.confirm(confirmText)) return;
 
       const platformName = p => p === 'HOATOC' ? 'SHOPEE HỎA TỐC' : p;
       const getItems = r => (Array.isArray(r.items) ? r.items : [])
@@ -1291,6 +1331,20 @@
         render();
         load(false);
       });
+      const applyQuickDay = offset => {
+        const d = new Date(todayYmd() + 'T12:00:00');
+        d.setDate(d.getDate() + offset);
+        selectedDay = d.toLocaleDateString('sv');
+        $('dayPicker').value = selectedDay;
+        allDays = false;
+        onlyUndated = false;
+        followToday = offset === 0;
+        updateDayControls();
+        render();
+        load(false);
+      };
+      $('quickToday').addEventListener('click', () => applyQuickDay(0));
+      $('quickYesterday').addEventListener('click', () => applyQuickDay(-1));
 
       const toggleUndated = () => {
         onlyUndated = !onlyUndated;
@@ -1319,6 +1373,8 @@
         const q = getDataQuality();
         if (q.unmatched.length) runQualitySearch(q.unmatched[0].tracking);
       });
+      $('qualityUndatedBtn').addEventListener('click', toggleUndated);
+      $('qualityOverdueBtn').addEventListener('click', openInTransitModal);
       $('qualityDetails').addEventListener('click', e => {
         const b = e.target.closest('[data-quality-query]');
         if (b) runQualitySearch(b.dataset.qualityQuery);
