@@ -1282,8 +1282,12 @@
           items.forEach((it, index) => {
             const sku = String(it[0]).trim();
             const qty = Number(it[1]) || 0;
-            const itemAmount = it[2] === null || it[2] === undefined || it[2] === ''
-              ? '' : Number(it[2]);
+            // WEB hiện có tổng tiền theo đơn (không có thành tiền từng SKU).
+            // Ghi tổng tiền đơn ở dòng SKU đầu tiên để không bị cộng lặp.
+            const itemAmount = platform === 'WEB'
+              ? (index === 0 ? orderAmount : '')
+              : (it[2] === null || it[2] === undefined || it[2] === ''
+                  ? '' : Number(it[2]));
             orderAoa.push([
               platform, orderId, tracking, String(r.carrierScan || ''),
               status, sku, qty, itemAmount
