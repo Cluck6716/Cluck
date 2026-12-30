@@ -770,9 +770,10 @@
       if (!items.length) {
         return head + `<p class="text-xs text-slate-400">${row.platform === 'WEB' ? 'Đơn web chưa có dữ liệu sản phẩm.' : 'Chưa tìm thấy sản phẩm của đơn này trong Data Shopee / Data tiktok.'}</p>` + amountLine;
       }
-      return head + '<ul class="space-y-1.5">' + items.map(it =>
-        `<li class="flex items-start justify-between gap-3"><span class="font-mono text-slate-100 break-all">${escapeHtml(it[0])}</span><span class="shrink-0 text-slate-300 tabular-nums">SL: <b class="text-white">${escapeHtml(it[1])}</b></span></li>`
-      ).join('') + '</ul>' + amountLine;
+      return head + '<ul class="space-y-1.5">' + items.map(it => {
+        const hasQty = it[1] !== '' && it[1] !== null && it[1] !== undefined;
+        return `<li class="flex items-start justify-between gap-3"><span class="font-mono text-slate-100 break-all">${escapeHtml(it[0])}</span>${hasQty ? `<span class="shrink-0 text-slate-300 tabular-nums">SL: <b class="text-white">${escapeHtml(it[1])}</b></span>` : ''}</li>`;
+      }).join('') + '</ul>' + amountLine;
     }
     function showPop(anchor, row) {
       const pop = $('itemPop');
@@ -902,7 +903,7 @@
       }
       for (const c of rows) {
         const webCode = String(c[18] || '').trim();
-        if (webCode) push({ platform: 'WEB', orderId: webCode, tracking: '', carrierScan: 'Đơn website (Haravan)', status: normalizeStatus(c[19]), amount: num(c[20]), day: carrierDay(c[21]), items: [] });
+        if (webCode) push({ platform: 'WEB', orderId: webCode, tracking: '', carrierScan: 'Đơn website (Haravan)', status: normalizeStatus(c[19]), amount: num(c[20]), day: carrierDay(c[21]), items: c[25] || [] });
       }
       return result;
     }
