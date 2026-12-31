@@ -809,7 +809,7 @@
       if (!force && c && Date.now() - c.t < 60000) { renderMonth(c.data); return; }
       $('monthStatus').textContent = 'Đang tải…';
       try {
-        const res = await fetch(url, { method: 'POST', body: JSON.stringify({ viewerToken: viewerToken, action: 'viewer_month', month: ym || '' }) });
+        const res = await fetch(url, { method: 'POST', body: JSON.stringify({ viewerToken: viewerToken, action: 'viewer_month', month: ym || '', force: !!force }) });
         const data = await res.json();
         if (!data.ok || !data.months) throw new Error(data.error || 'Không thể tải thống kê tháng');
         monthCache[ck] = monthCache[data.month] = { t: Date.now(), data: data };
