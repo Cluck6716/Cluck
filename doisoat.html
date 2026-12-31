@@ -930,7 +930,8 @@
           method: 'POST',
           body: JSON.stringify({
             viewerToken: viewerToken,
-            action: 'viewer_list',
+            action: 'viewer_list', force: !!manual, // bấm Làm mới: bỏ qua bản lưu tạm trên máy chủ
+           
             date: periodMode === 'day' ? selectedDay : ''
           })
         });
