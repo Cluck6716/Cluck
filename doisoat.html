@@ -1233,13 +1233,18 @@
     }
 
     function exportFilteredXlsx() {
-      const rows = getFilteredOrders();
-      if (!rows.length) { showToast('Không có dữ liệu để xuất Excel.', 'warn'); return; }
+      // Mặc định không xuất các đơn đã hủy. Chỉ xuất đơn hủy khi người dùng chủ động chọn bộ lọc 'Đơn hủy'.
+      const filteredRows = getFilteredOrders();
+      const rows = filterStatus === 'CANCEL'
+        ? filteredRows
+        : filteredRows.filter(r => !isCancel(r));
+      if (!rows.length) { showToast('Không có đơn hợp lệ để xuất Excel (các đơn đã hủy được loại khỏi file).', 'warn'); return; }
       if (!window.XLSX) { showToast('Chưa tải được thư viện Excel. Hãy kiểm tra kết nối mạng rồi tải lại trang.', 'error'); return; }
       const dayLabel = getPeriodLabel();
       const platformLabel = ({ ALL: 'Tất cả sàn', SHOPEE: 'Shopee', HOATOC: 'Shopee hỏa tốc', TIKTOK: 'TikTok', WEB: 'Web' })[filterPlatform] || filterPlatform;
       const statusLabel = ({ ALL: 'Tất cả trạng thái', HAS: 'Đã lấy hàng', NONE: 'Chưa lấy hàng', CANCEL: 'Đơn hủy' })[filterStatus] || filterStatus;
-      const confirmText = 'Xác nhận xuất Excel?\n\nNgày: ' + dayLabel + '\nSàn: ' + platformLabel + '\nTrạng thái: ' + statusLabel + '\nTừ khóa: ' + (searchQuery.trim() || 'Không') + '\nSố đơn: ' + rows.length + '\n\nFile sẽ chứa danh sách đơn, chi tiết SKU và hàng hoàn tương ứng.';
+      const cancelNote = filterStatus === 'CANCEL' ? '' : '\nĐơn đã hủy: Không xuất';
+      const confirmText = 'Xác nhận xuất Excel?\n\nNgày: ' + dayLabel + '\nSàn: ' + platformLabel + '\nTrạng thái: ' + statusLabel + '\nTừ khóa: ' + (searchQuery.trim() || 'Không') + '\nSố đơn: ' + rows.length + cancelNote + '\n\nFile sẽ chứa danh sách đơn, chi tiết SKU và hàng hoàn tương ứng.';
       if (!window.confirm(confirmText)) return;
 
       const platformName = p => p === 'HOATOC' ? 'SHOPEE HỎA TỐC' : p;
@@ -1543,13 +1548,15 @@
       $('monthSelect').addEventListener('change', () => loadMonth($('monthSelect').value, false));
       $('btnExportXlsx').addEventListener('click', exportFilteredXlsx);
 
-      // Tự cập nhật dữ liệu mỗi 15 phút khi tab đang hiển thị.
-      // Dùng force=false để tận dụng cache phía máy chủ; không làm mới cưỡng bức.
+      // Tự quét lại toàn bộ dữ liệu Dashboard mỗi 15 phút.
+      // force=true yêu cầu máy chủ bỏ qua cache cũ và đọc lại nguồn dữ liệu.
+      // Không bỏ qua khi tab chạy nền; trình duyệt có thể trì hoãn timer nền.
       const AUTO_REFRESH_MS = 15 * 60 * 1000;
       setInterval(() => {
-        if (document.hidden || loading) return;
-        load(false);
-        if ($('monthSection').open) loadMonth($('monthSelect').value || '', false);
+        if (loading) return;
+        load(true);
+        // Làm mới cả thống kê tháng, kể cả khi khu vực tháng đang thu gọn.
+        loadMonth($('monthSelect').value || '', true);
       }, AUTO_REFRESH_MS);
 
     });
