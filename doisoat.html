@@ -1543,6 +1543,15 @@
       $('monthSelect').addEventListener('change', () => loadMonth($('monthSelect').value, false));
       $('btnExportXlsx').addEventListener('click', exportFilteredXlsx);
 
+      // Tự cập nhật dữ liệu mỗi 15 phút khi tab đang hiển thị.
+      // Dùng force=false để tận dụng cache phía máy chủ; không làm mới cưỡng bức.
+      const AUTO_REFRESH_MS = 15 * 60 * 1000;
+      setInterval(() => {
+        if (document.hidden || loading) return;
+        load(false);
+        if ($('monthSection').open) loadMonth($('monthSelect').value || '', false);
+      }, AUTO_REFRESH_MS);
+
     });
   </script>
 
