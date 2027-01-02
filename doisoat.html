@@ -1327,6 +1327,20 @@
       const wsOrders = XLSX.utils.aoa_to_sheet(orderAoa);
       const wsDetails = XLSX.utils.aoa_to_sheet(detailAoa);
       const wsReturns = XLSX.utils.aoa_to_sheet(returnAoa);
+
+      // Chỉ định dạng cột Thành tiền trong file Excel; giữ nguyên giá trị số để vẫn tính tổng được.
+      if (wsOrders['!ref']) {
+        const amountRange = XLSX.utils.decode_range(wsOrders['!ref']);
+        for (let rr = 1; rr <= amountRange.e.r; rr++) {
+          const amountCell = XLSX.utils.encode_cell({ r: rr, c: 7 }); // Cột H: Thành tiền
+          const cell = wsOrders[amountCell];
+          if (cell && typeof cell.v === 'number' && Number.isFinite(cell.v)) {
+            cell.t = 'n';
+            cell.z = '#,##0';
+          }
+        }
+      }
+
       wsOrders['!cols'] = [
         { wch: 18 }, { wch: 25 }, { wch: 25 }, { wch: 36 },
         { wch: 25 }, { wch: 38 }, { wch: 12 }, { wch: 18 }
